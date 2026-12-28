@@ -11,6 +11,7 @@ package middleware
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"time"
 
@@ -23,51 +24,76 @@ type contextKey string
 
 const UserIDKey contextKey = "user_id"
 
-// AuthMiddleware returns middleware that validates JWT from cookies.
+// userIDFromRequest reads the "token" cookie and validates the JWT.
+// It returns the user_id claim, or an error message suitable for a 401.
+func userIDFromRequest(r *http.Request, jwtSecret string) (int, string) {
+	// Step 1: Read the JWT from the "token" cookie
+	cookie, err := r.Cookie("token")
+	if err != nil {
+		return 0, "authentication required"
+	}
+
+	// Step 2: Parse and validate the token. WithValidMethods pins HS256,
+	// which prevents algorithm substitution attacks (e.g. "alg": "none").
+	token, err := jwt.Parse(cookie.Value, func(t *jwt.Token) (interface{}, error) {
+		return []byte(jwtSecret), nil
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
+	if err != nil || !token.Valid {
+		return 0, "invalid or expired token"
+	}
+
+	// Step 3: Extract user_id from the token claims
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return 0, "invalid token claims"
+	}
+	userIDFloat, ok := claims["user_id"].(float64)
+	if !ok {
+		return 0, "invalid user_id in token"
+	}
+	return int(userIDFloat), ""
+}
+
+// Auth returns middleware that validates JWT from cookies.
 // If the JWT is missing or invalid, it returns 401 Unauthorized.
 //
 // jwtSecret is the HMAC key used to sign and verify tokens.
-func AuthMiddleware(jwtSecret string) func(http.Handler) http.Handler {
+func Auth(jwtSecret string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// Step 1: Read the JWT from the "token" cookie
-			cookie, err := r.Cookie("token")
-			if err != nil {
-				http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
-				return
-			}
-
-			// Step 2: Parse and validate the token
-			token, err := jwt.Parse(cookie.Value, func(t *jwt.Token) (interface{}, error) {
-				// Verify the signing method is HMAC (prevents algorithm substitution attacks)
-				if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-					return nil, jwt.ErrSignatureInvalid
-				}
-				return []byte(jwtSecret), nil
-			})
-			if err != nil || !token.Valid {
-				http.Error(w, `{"error":"invalid or expired token"}`, http.StatusUnauthorized)
-				return
-			}
-
-			// Step 3: Extract user_id from the token claims
-			claims, ok := token.Claims.(jwt.MapClaims)
-			if !ok {
-				http.Error(w, `{"error":"invalid token claims"}`, http.StatusUnauthorized)
-				return
-			}
-
-			userIDFloat, ok := claims["user_id"].(float64)
-			if !ok {
-				http.Error(w, `{"error":"invalid user_id in token"}`, http.StatusUnauthorized)
+			userID, errMsg := userIDFromRequest(r, jwtSecret)
+			if errMsg != "" {
+				writeJSONError(w, http.StatusUnauthorized, errMsg)
 				return
 			}
 
 			// Step 4: Stash user_id into request context for handlers to read
-			ctx := context.WithValue(r.Context(), UserIDKey, int(userIDFloat))
+			ctx := context.WithValue(r.Context(), UserIDKey, userID)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// OptionalAuth is like Auth but never rejects the request. Public endpoints
+// use it so they can personalize responses (e.g. "is_mine", "user_vote")
+// for logged-in viewers while still serving anonymous visitors.
+func OptionalAuth(jwtSecret string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if userID, errMsg := userIDFromRequest(r, jwtSecret); errMsg == "" {
+				r = r.WithContext(context.WithValue(r.Context(), UserIDKey, userID))
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// writeJSONError writes {"error": msg} with a JSON content type, matching
+// the format the handlers use.
+func writeJSONError(w http.ResponseWriter, status int, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]string{"error": msg})
 }
 
 // GetUserID extracts the authenticated user's ID from the request context.
@@ -102,7 +128,7 @@ func GenerateToken(userID int, secret string, expiry time.Duration) (string, err
 // Why HTTP-only cookie instead of localStorage?
 //   - HTTP-only cookies can't be read by JavaScript → immune to XSS
 //   - Automatically sent with every request → no manual "Authorization" header needed
-//   - SameSite=Lax prevents CSRF on GET requests; POST handlers validate origin
+//   - SameSite=Lax keeps the cookie off cross-site POST/PUT/DELETE requests (CSRF)
 func SetTokenCookie(w http.ResponseWriter, token string, expiry time.Duration) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     "token",
