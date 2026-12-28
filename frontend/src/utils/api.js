@@ -1,0 +1,94 @@
+// API client for the Go backend (/api/v1).
+//
+// The JWT lives in an HTTP-only cookie, so there's no token handling here:
+// the browser sends the cookie automatically because the API is same-origin
+// (Vite proxy in dev, nginx in Docker).
+
+const BASE = '/api/v1'
+
+/** Error thrown for non-2xx responses; `status` is the HTTP status code. */
+export class ApiError extends Error {
+  constructor(status, message) {
+    super(message)
+    this.status = status
+  }
+}
+
+async function request(method, path, body) {
+  const res = await fetch(BASE + path, {
+    method,
+    credentials: 'same-origin',
+    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  })
+
+  const text = await res.text()
+  const data = text ? JSON.parse(text) : null
+  if (!res.ok) {
+    throw new ApiError(res.status, data?.error || res.statusText)
+  }
+  return data
+}
+
+/** Builds "?a=1&b=2", skipping empty values. */
+function qs(params = {}) {
+  const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+  return entries.length ? '?' + new URLSearchParams(entries).toString() : ''
+}
+
+const get = (path, params) => request('GET', path + qs(params))
+const post = (path, body = {}) => request('POST', path, body)
+const put = (path, body = {}) => request('PUT', path, body)
+const del = (path) => request('DELETE', path)
+
+export const api = {
+  // Auth
+  register: (data) => post('/auth/register', data),
+  login: (email, password) => post('/auth/login', { email, password }),
+  logout: () => post('/auth/logout'),
+  me: () => get('/auth/me'),
+
+  // Users
+  updateMe: (data) => put('/users/me', data),
+  setLanguage: (language) => put('/users/me/language', { language }),
+  deactivate: () => del('/users/me'),
+
+  // Catalog
+  departments: () => get('/departments'),
+  programs: (deptId) => get(`/departments/${deptId}/programs`),
+  program: (id) => get(`/programs/${id}`),
+  courses: (filters) => get('/courses', filters),
+  course: (code) => get(`/courses/${code}`),
+
+  // Academic progress
+  enrollments: () => get('/enrollments'),
+  enroll: (programId) => post('/enrollments', { program_id: programId }),
+  unenroll: (id) => del(`/enrollments/${id}`),
+  completions: () => get('/completions'),
+  addCompletion: (data) => post('/completions', data),
+  updateCompletion: (id, data) => put(`/completions/${id}`, data),
+  removeCompletion: (id) => del(`/completions/${id}`),
+
+  // Community board
+  categories: () => get('/categories'),
+  posts: (filters) => get('/posts', filters),
+  post: (id) => get(`/posts/${id}`),
+  createPost: (data) => post('/posts', data),
+  updatePost: (id, data) => put(`/posts/${id}`, data),
+  deletePost: (id) => del(`/posts/${id}`),
+  addComment: (postId, data) => post(`/posts/${postId}/comments`, data),
+  updateComment: (id, body) => put(`/comments/${id}`, { body }),
+  deleteComment: (id) => del(`/comments/${id}`),
+
+  // Reviews
+  reviews: (code) => get(`/courses/${code}/reviews`),
+  addReview: (code, data) => post(`/courses/${code}/reviews`, data),
+  updateReview: (id, data) => put(`/reviews/${id}`, data),
+  deleteReview: (id) => del(`/reviews/${id}`),
+
+  // Votes & reports
+  voteSummary: (targetType, targetId) => get('/votes', { target_type: targetType, target_id: targetId }),
+  vote: (targetType, targetId, value) => post('/votes', { target_type: targetType, target_id: targetId, value }),
+  removeVote: (id) => del(`/votes/${id}`),
+  report: (data) => post('/reports', data),
+}
