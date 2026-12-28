@@ -24,6 +24,7 @@ package router
 import (
 	"net/http"
 
+	"github.com/HSley13/ndhu-student-hub/internal/config"
 	"github.com/HSley13/ndhu-student-hub/internal/handler"
 	"github.com/HSley13/ndhu-student-hub/internal/middleware"
 	"github.com/go-chi/chi/v5"
@@ -33,20 +34,22 @@ import (
 )
 
 // New creates and returns a fully-wired chi.Router.
-// It takes the DB pool and JWT secret so it can build the handlers
+// It takes the DB pool and app config so it can build the handlers
 // and auth middleware.
-func New(db *pgxpool.Pool, jwtSecret string) chi.Router {
+func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 	r := chi.NewRouter()
 
 	// ---- Global middleware ----
 
-	// Built-in chi middleware for logging and panic recovery
+	// Built-in chi middleware: real client IP (from nginx's X-Real-IP),
+	// logging, and panic recovery
+	r.Use(chimw.RealIP)
 	r.Use(chimw.Logger)
 	r.Use(chimw.Recoverer)
 
-	// CORS — allow the React frontend (usually localhost:5173 in dev)
+	// CORS — allow only the React frontend origin (FRONTEND_URL)
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   []string{"http://localhost:5173", "http://localhost:3000"},
+		AllowedOrigins:   []string{cfg.FrontendURL},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Content-Type", "Authorization"},
 		AllowCredentials: true, // needed for HTTP-only cookies
@@ -54,7 +57,7 @@ func New(db *pgxpool.Pool, jwtSecret string) chi.Router {
 	}))
 
 	// ---- Instantiate handlers ----
-	authHandler := &handler.AuthHandler{DB: db, JWTSecret: jwtSecret}
+	authHandler := &handler.AuthHandler{DB: db, JWTSecret: cfg.JWTSecret, JWTExpiry: cfg.JWTExpiry}
 	deptHandler := &handler.DepartmentHandler{DB: db}
 	postHandler := &handler.PostHandler{DB: db}
 	reviewHandler := &handler.ReviewHandler{DB: db}
@@ -63,7 +66,7 @@ func New(db *pgxpool.Pool, jwtSecret string) chi.Router {
 	progressHandler := &handler.ProgressHandler{DB: db}
 
 	// Auth middleware factory — validates JWT from HTTP-only cookie
-	authMW := middleware.Auth(jwtSecret)
+	authMW := middleware.Auth(cfg.JWTSecret)
 
 	// Rate limiter for auth endpoints: 5 requests/sec with burst of 10
 	authLimiter := middleware.NewRateLimiter(5, 10)
@@ -149,6 +152,7 @@ func New(db *pgxpool.Pool, jwtSecret string) chi.Router {
 
 	// Health check — useful for Docker HEALTHCHECK and load balancers
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte(`{"status":"ok"}`))
 	})

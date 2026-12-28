@@ -30,15 +30,21 @@ import (
 
 func main() {
 	// Step 1: Load configuration
-	cfg := config.Load()
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("FATAL: invalid configuration: %v", err)
+	}
+	if cfg.Env == "production" && cfg.JWTSecret == config.DefaultJWTSecret {
+		log.Fatal("FATAL: JWT_SECRET must be set in production")
+	}
 	log.Printf("Starting NDHU Student Hub on port %s", cfg.Port)
 
 	// Step 2: Connect to PostgreSQL
 	//
-	// cfg.DSN() builds the connection string from individual env vars.
+	// cfg.DB.DSN() builds the connection string from individual env vars.
 	// The database.Connect function creates a connection pool and pings
 	// the DB to make sure it's reachable.
-	pool, err := database.Connect(cfg.DSN())
+	pool, err := database.Connect(cfg.DB.DSN())
 	if err != nil {
 		log.Fatalf("FATAL: cannot connect to database: %v", err)
 	}
@@ -49,7 +55,7 @@ func main() {
 	//
 	// router.New() wires every handler to its route and applies
 	// middleware (CORS, rate limiting, JWT auth).
-	r := router.New(pool, cfg.JWTSecret)
+	r := router.New(pool, cfg)
 
 	// Step 4: Start the HTTP server
 	srv := &http.Server{
