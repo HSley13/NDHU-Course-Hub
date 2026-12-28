@@ -38,20 +38,31 @@ type ProgressHandler struct {
 // progressQuery aggregates one row per enrollment of user $1.
 //
 // LEFT JOINs keep programs with no courses (they'd vanish with an inner
-// join) and courses the student hasn't touched yet. The completion join is
-// on e.user_id so each enrollment only counts its own student's records.
+// join) and courses the student hasn't touched yet.
+//
+// A course's effective status comes from the student's records for any
+// equivalent course (see the course_equivalence view), so completing
+// BM_E111 also completes BM_E201. The LATERAL subquery picks the best
+// status: completion_status_enum is declared completed < in_progress <
+// planned, so MIN() prefers completed.
 const progressQuery = `SELECT
 	e.enrollment_id, p.program_id, p.name_en, p.name_zh, p.required_credits,
 	COUNT(c.course_id) AS total_courses,
-	COUNT(cc.completion_id) FILTER (WHERE cc.status = 'completed')   AS completed_courses,
-	COUNT(cc.completion_id) FILTER (WHERE cc.status = 'in_progress') AS in_progress_courses,
-	COUNT(cc.completion_id) FILTER (WHERE cc.status = 'planned')     AS planned_courses,
+	COUNT(*) FILTER (WHERE s.status = 'completed')   AS completed_courses,
+	COUNT(*) FILTER (WHERE s.status = 'in_progress') AS in_progress_courses,
+	COUNT(*) FILTER (WHERE s.status = 'planned')     AS planned_courses,
 	COALESCE(SUM(c.credits), 0) AS total_credits,
-	COALESCE(SUM(c.credits) FILTER (WHERE cc.status = 'completed'), 0) AS earned_credits
+	COALESCE(SUM(c.credits) FILTER (WHERE s.status = 'completed'), 0) AS earned_credits
 	FROM user_enrollment e
 	JOIN program p ON p.program_id = e.program_id
 	LEFT JOIN course c ON c.program_id = p.program_id
-	LEFT JOIN course_completion cc ON cc.course_id = c.course_id AND cc.user_id = e.user_id
+	LEFT JOIN LATERAL (
+		SELECT MIN(cc.status) AS status
+		FROM course_equivalence eq
+		JOIN course_completion cc
+		  ON cc.course_id = eq.equivalent_course_id AND cc.user_id = e.user_id
+		WHERE eq.course_id = c.course_id
+	) s ON true
 	WHERE e.user_id = $1`
 
 const progressGroupBy = ` GROUP BY e.enrollment_id, p.program_id`
