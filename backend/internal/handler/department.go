@@ -24,9 +24,15 @@ type DepartmentHandler struct {
 }
 
 // courseColumns matches scanCourse; columns are qualified with "c." so the
-// list can be used in queries that join other tables.
+// list can be used in queries that join other tables. The last column lists
+// the codes of equivalent courses (same course in another program).
 const courseColumns = `c.course_id, c.course_code, c.program_id, c.name_en, c.name_zh,
-	c.credits, c.typical_year, c.typical_semester, c.required_in_track`
+	c.credits, c.typical_year, c.typical_semester, c.required_in_track,
+	COALESCE((SELECT array_agg(ec.course_code ORDER BY ec.course_code)
+	          FROM course_equivalence eq
+	          JOIN course ec ON ec.course_id = eq.equivalent_course_id
+	          WHERE eq.course_id = c.course_id AND eq.equivalent_course_id <> c.course_id),
+	         '{}') AS equivalent_codes`
 
 // courseOrder lists courses in curriculum order: year, then semester.
 const courseOrder = ` ORDER BY c.typical_year NULLS LAST, c.typical_semester NULLS LAST, c.course_code`
@@ -34,7 +40,7 @@ const courseOrder = ` ORDER BY c.typical_year NULLS LAST, c.typical_semester NUL
 func scanCourse(row pgx.Row) (model.Course, error) {
 	var c model.Course
 	err := row.Scan(&c.CourseID, &c.CourseCode, &c.ProgramID, &c.NameEN, &c.NameZH,
-		&c.Credits, &c.TypicalYear, &c.TypicalSemester, &c.RequiredInTrack)
+		&c.Credits, &c.TypicalYear, &c.TypicalSemester, &c.RequiredInTrack, &c.EquivalentCodes)
 	return c, err
 }
 
@@ -314,7 +320,7 @@ func (h *DepartmentHandler) GetCourse(w http.ResponseWriter, r *http.Request) {
 		code,
 	).Scan(
 		&d.CourseID, &d.CourseCode, &d.ProgramID, &d.NameEN, &d.NameZH,
-		&d.Credits, &d.TypicalYear, &d.TypicalSemester, &d.RequiredInTrack,
+		&d.Credits, &d.TypicalYear, &d.TypicalSemester, &d.RequiredInTrack, &d.EquivalentCodes,
 		&d.Program.ProgramID, &d.Program.DepartmentID, &d.Program.NameEN, &d.Program.NameZH,
 		&d.Program.RequiredCredits, &d.Program.ProgramType,
 		&d.Department.DepartmentID, &d.Department.NameEN, &d.Department.NameZH,

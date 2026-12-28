@@ -467,6 +467,17 @@ func TestEquivalentCoursesCountInEveryProgram(t *testing.T) {
 		}
 	}
 
+	var course map[string]interface{}
+	c.expect(http.StatusOK, "GET", "/courses/BM_E111", nil, &course)
+	if codes, _ := course["equivalent_codes"].([]interface{}); len(codes) != 1 || codes[0] != "BM_E201" {
+		t.Errorf("BM_E111 equivalent_codes = %v, want [BM_E201]", course["equivalent_codes"])
+	}
+	var plain map[string]interface{}
+	c.expect(http.StatusOK, "GET", "/courses/CSIE_202", nil, &plain)
+	if codes, ok := plain["equivalent_codes"].([]interface{}); !ok || len(codes) != 0 {
+		t.Errorf("CSIE_202 equivalent_codes = %v, want []", plain["equivalent_codes"])
+	}
+
 	// Equivalence stays within a department: same-name courses elsewhere don't count
 	var n int
 	if err := testPool.QueryRow(context.Background(),
