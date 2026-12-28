@@ -9,6 +9,7 @@ import { Empty, ErrorBox, Loading, TimeAgo } from '../components/ui'
 import { RatingInput, RatingMeter } from '../components/Ratings'
 import { effectiveStatus } from '../utils/progress'
 import PrerequisitesCard from '../components/PrerequisitesCard'
+import { FollowButton } from '../components/ToggleButtons'
 
 export default function CourseDetailPage() {
   const { code } = useParams()
@@ -26,9 +27,14 @@ export default function CourseDetailPage() {
     <div className="grid gap-6 lg:grid-cols-3">
       <div className="space-y-6 lg:col-span-2">
         <section className="card">
-          <p className="mb-1 font-mono text-xs text-slate-500">{c.course_code}</p>
-          <h1 className="text-2xl font-semibold text-slate-900">{localized(c, 'name')}</h1>
-          <p className="text-slate-500">{localized(c, 'name', otherLang())}</p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="mb-1 font-mono text-xs text-slate-500">{c.course_code}</p>
+              <h1 className="text-2xl font-semibold text-slate-900">{localized(c, 'name')}</h1>
+              <p className="text-slate-500">{localized(c, 'name', otherLang())}</p>
+            </div>
+            <FollowControl code={c.course_code} />
+          </div>
           <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             <Fact label={t('courses.department')}>{localized(c.department, 'name')}</Fact>
             <Fact label={t('courses.program')}>
@@ -70,6 +76,15 @@ export default function CourseDetailPage() {
       </aside>
     </div>
   )
+}
+
+/** Follow button; shown only once we know whether the student follows it. */
+function FollowControl({ code }) {
+  const { user } = useAuth()
+  const follows = useAsync(() => (user ? api.follows() : Promise.resolve([])), [user?.user_id])
+  if (user && follows.loading) return null
+  const following = (follows.data || []).some((f) => f.course_code === code)
+  return <FollowButton key={`${code}-${following}`} code={code} following={following} />
 }
 
 function Fact({ label, children }) {
