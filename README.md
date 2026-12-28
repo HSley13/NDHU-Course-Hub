@@ -117,9 +117,9 @@ The professor can `docker compose up` and have the full system running.
 
 Full documentation lives in the `docs/` folder:
 
-- **[`docs/er_design.md`](docs/er_design.md)** — 12 entities, all attributes, relationships, cardinalities, and business rules
+- **[`docs/er_design.md`](docs/er_design.md)** — 13 entities, all attributes, relationships, cardinalities, and business rules
 - **[`docs/schema.sql`](docs/schema.sql)** — Complete PostgreSQL DDL with constraints, indexes, and seed data
-- **[`docs/normalization_analysis.md`](docs/normalization_analysis.md)** — BCNF verification for all 12 tables
+- **[`docs/normalization_analysis.md`](docs/normalization_analysis.md)** — BCNF verification for all 13 tables
 - **[`data/ndhu_curricula.json`](data/ndhu_curricula.json)** — Curriculum data for 3 departments, 12 programs, 152 courses
 - **[`data/seed.sql`](data/seed.sql)** — SQL seed script for departments, programs, courses, and categories
 
