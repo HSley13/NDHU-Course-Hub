@@ -133,6 +133,27 @@
     },
     "viaEquivalent": "Counts via {{code}}"
   },
+  "prerequisites": {
+    "title": "Prerequisites",
+    "none": "No prerequisites.",
+    "direct": "Requires",
+    "indirect": "Which in turn require",
+    "unlocks": "Unlocks",
+    "met": "Completed",
+    "notMet": "Not completed yet",
+    "curatedNote": "Curated from the course sequence — not an official NDHU list."
+  },
+  "planner": {
+    "title": "What can I take next?",
+    "unlocked": "Newly unlocked",
+    "available": "Also available ({{count}})",
+    "showAll": "Show all",
+    "hideAll": "Hide",
+    "empty": "Enroll in a program to get suggestions.",
+    "nothingLeft": "Nothing left to take in your programs — great job!",
+    "blocked": "Prerequisite warnings",
+    "blockedItem": "{{course}} is {{status}} but still needs {{missing}}"
+  },
   "board": {
     "title": "Community Board",
     "newPost": "New post",

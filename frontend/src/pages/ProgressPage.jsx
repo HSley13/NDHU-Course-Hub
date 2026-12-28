@@ -6,6 +6,7 @@ import { useAsync } from '../utils/useAsync'
 import { useAuth } from '../utils/AuthContext'
 import { localized } from '../i18n'
 import { effectiveStatus } from '../utils/progress'
+import PlannerCard from '../components/PlannerCard'
 import { Empty, ErrorBox, Loading, LoginPrompt, PageTitle } from '../components/ui'
 
 const STATUSES = ['completed', 'in_progress', 'planned']
@@ -36,6 +37,7 @@ function Dashboard() {
   const { t } = useTranslation()
   const enrollments = useAsync(() => api.enrollments(), [])
   const completions = useAsync(() => api.completions(), [])
+  const planner = useAsync(() => api.planner(), [])
 
   // course_code → completion record, shared by every program card
   const byCode = useMemo(
@@ -47,6 +49,7 @@ function Dashboard() {
   const refresh = () => {
     completions.reload()
     enrollments.reload()
+    planner.reload()
   }
 
   return (
@@ -54,7 +57,9 @@ function Dashboard() {
       <PageTitle>{t('progress.title')}</PageTitle>
       <ErrorBox error={enrollments.error || completions.error} onRetry={refresh} />
 
-      <EnrollForm enrolled={enrollments.data || []} onEnrolled={enrollments.reload} />
+      <EnrollForm enrolled={enrollments.data || []} onEnrolled={refresh} />
+
+      <PlannerCard planner={planner.data} hasEnrollments={(enrollments.data?.length || 0) > 0} />
 
       {enrollments.loading && !enrollments.data ? (
         <Loading />

@@ -137,6 +137,18 @@ Combined with UserEnrollment, the system can compute:
 - Which courses are still remaining
 - A visual progress dashboard
 
+### 13. CoursePrerequisite — Course Planning
+- **course_id** (PK, FK → Course) — the course that has a requirement
+- **prereq_course_id** (PK, FK → Course) — the course that must be completed first
+- CHECK(course_id <> prereq_course_id); cycles rejected by a trigger
+
+**Why this entity exists:**
+Course → Course is a many-to-many self-relationship (a course can need several
+courses and unlock several), so it needs its own table. Recursive queries over
+it give a course's full prerequisite chain and the courses a student can take next.
+The seeded relationships are curated from the course sequence (I → II courses and
+Programming → Data Structures → Algorithms), not an official NDHU list.
+
 
 ## Relationships
 
@@ -205,6 +217,10 @@ Combined with UserEnrollment, the system can compute:
     - A course can appear in many users' completion records
     - Each completion record references exactly one course
 
+18. Course → Course (prerequisite): Many-to-Many (self), via CoursePrerequisite
+    - A course may require several courses and unlock several
+    - The prerequisite graph must be acyclic
+
 
 ## Cardinality Summary
 
@@ -227,6 +243,7 @@ Combined with UserEnrollment, the system can compute:
 | Program ↔ UserEnrollment ★  | 1:N         |
 | User ↔ CourseCompletion ★   | 1:N         |
 | Course ↔ CourseCompletion ★ | 1:N         |
+| Course ↔ Course (prereq)    | M:N (self)  |
 
 
 ## Business Rules / Constraints
@@ -244,3 +261,4 @@ Combined with UserEnrollment, the system can compute:
 11. ★ **Completion status enum**: must be 'completed', 'in_progress', or 'planned'
 12. ★ **Progress calculation**: credits_completed / required_credits computed at query time, not stored (avoids stale data)
 13. **Course equivalence**: courses in the same department with the same English name (e.g. BM_E111 / BM_E201 "Statistics II") are the same real course listed in two programs; completing either one counts for both. Derived by the `course_equivalence` view, never stored.
+14. **Acyclic prerequisites**: no course may (directly or transitively) require itself — CHECK for the direct case, a trigger with a recursive query for longer cycles. A prerequisite counts as met when the student completed it or an equivalent course.

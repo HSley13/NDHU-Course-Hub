@@ -242,6 +242,46 @@ CREATE TABLE course_completion (
     UNIQUE (user_id, course_id)
 );
 
+-- =====================
+-- 13. COURSE_PREREQUISITE
+-- =====================
+-- Many-to-many self-relationship on course: course_id requires
+-- prereq_course_id to be completed first. The seed set is curated from
+-- the course sequence (data/prerequisites.sql), not an official NDHU list.
+CREATE TABLE course_prerequisite (
+    course_id         INT NOT NULL REFERENCES course(course_id) ON DELETE CASCADE,
+    prereq_course_id  INT NOT NULL REFERENCES course(course_id) ON DELETE CASCADE,
+    PRIMARY KEY (course_id, prereq_course_id),
+    CHECK (course_id <> prereq_course_id)   -- no course requires itself
+);
+
+-- A CHECK can only see one row, so longer cycles (A needs B, B needs A)
+-- are rejected by a trigger that walks the existing chain with a
+-- recursive query: if the new prerequisite (transitively) already requires
+-- the course, inserting the edge would close a cycle.
+CREATE FUNCTION prevent_prerequisite_cycle() RETURNS trigger AS $$
+BEGIN
+    IF EXISTS (
+        WITH RECURSIVE chain(course_id) AS (
+            SELECT NEW.prereq_course_id
+            UNION
+            SELECT cp.prereq_course_id
+            FROM course_prerequisite cp
+            JOIN chain ON cp.course_id = chain.course_id
+        )
+        SELECT 1 FROM chain WHERE course_id = NEW.course_id
+    ) THEN
+        RAISE EXCEPTION 'prerequisite cycle: course % would require itself', NEW.course_id
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_prerequisite_no_cycle
+    BEFORE INSERT OR UPDATE ON course_prerequisite
+    FOR EACH ROW EXECUTE FUNCTION prevent_prerequisite_cycle();
+
 -- =============================================================
 -- INDEXES
 -- =============================================================
@@ -287,6 +327,10 @@ CREATE INDEX idx_completion_user ON course_completion(user_id, status);
 
 -- ★ Course completions: check how many students completed a specific course
 CREATE INDEX idx_completion_course ON course_completion(course_id);
+
+-- Prerequisites: "which courses does this one unlock?" (reverse lookup;
+-- the primary key already covers lookups by course_id)
+CREATE INDEX idx_prereq_reverse ON course_prerequisite(prereq_course_id);
 
 -- =============================================================
 -- VIEWS

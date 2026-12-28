@@ -309,9 +309,28 @@ None of these non-key attributes depend on each other — `grade` doesn't determ
 | report            | ✓   | ✓   | ✓   | ✓    | polymorphic target |
 | user_enrollment ★ | ✓   | ✓   | ✓   | ✓    | 2 candidate keys |
 | course_completion ★| ✓   | ✓   | ✓   | ✓    | 2 candidate keys, derived fields NOT stored |
+| course_prerequisite| ✓   | ✓   | ✓   | ✓    | all-key, acyclic by trigger |
+
+### 13. course_prerequisite
+
+**Attributes:** course_id, prereq_course_id
+
+**Candidate key:** (course_id, prereq_course_id) — the whole relation.
+
+**Functional dependencies:** only the trivial ones. An all-key relation with no
+non-key attributes cannot have partial or transitive dependencies.
+
+**Design note:** acyclicity is a property of the whole relation, not of a row,
+so it can't be a CHECK; it is enforced by the `trg_prerequisite_no_cycle`
+trigger. Transitive prerequisites are computed with a recursive query instead of
+being stored, which would create update anomalies when a prerequisite changes.
+
+**Verdict: BCNF** ✓
+
+---
 
 ### View: course_equivalence
 
 `course_equivalence(course_id, equivalent_course_id)` pairs courses with the same English name in the same department. It is a **view**, not a table: the pairs are fully determined by `course.name_en` and `program.department_id`, so storing them would duplicate that information and create an update anomaly (renaming a course would require fixing the pairs by hand). Views add no stored attributes, so they do not affect the normal-form analysis.
 
-**All 12 tables satisfy BCNF.** The only intentional denormalization is the college columns in the department table, which avoids an unnecessary join for a stable 1:1 mapping.
+**All 13 tables satisfy BCNF.** The only intentional denormalization is the college columns in the department table, which avoids an unnecessary join for a stable 1:1 mapping.

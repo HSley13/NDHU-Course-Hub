@@ -8,12 +8,15 @@ import { localized, otherLang } from '../i18n'
 import { Empty, ErrorBox, Loading, TimeAgo } from '../components/ui'
 import { RatingInput, RatingMeter } from '../components/Ratings'
 import { effectiveStatus } from '../utils/progress'
+import PrerequisitesCard from '../components/PrerequisitesCard'
 
 export default function CourseDetailPage() {
   const { code } = useParams()
   const { t } = useTranslation()
   const course = useAsync(() => api.course(code), [code])
   const reviews = useAsync(() => api.reviews(code), [code])
+  // Bumped when my completion status changes so prerequisite marks refresh
+  const [statusVersion, setStatusVersion] = useState(0)
 
   if (course.loading) return <Loading />
   if (course.error) return <ErrorBox error={course.error} />
@@ -57,7 +60,8 @@ export default function CourseDetailPage() {
       </div>
 
       <aside className="space-y-6">
-        <MyStatus course={c} />
+        <MyStatus course={c} onChange={() => setStatusVersion((v) => v + 1)} />
+        <PrerequisitesCard code={c.course_code} refreshKey={statusVersion} />
         <section className="card">
           <h2 className="mb-3 font-semibold">{t('courses.reviews')}</h2>
           <RatingSummary summary={reviews.data?.summary || c.review_summary} />
@@ -91,7 +95,7 @@ function RatingSummary({ summary }) {
 }
 
 /** Lets a logged-in student set this course's completion status. */
-function MyStatus({ course }) {
+function MyStatus({ course, onChange }) {
   const code = course.course_code
   const { t } = useTranslation()
   const { user } = useAuth()
@@ -112,6 +116,7 @@ function MyStatus({ course }) {
       else if (mine) await api.updateCompletion(mine.completion_id, { status })
       else await api.addCompletion({ course_code: code, status })
       completions.reload()
+      onChange?.()
     } catch (err) {
       setError(err)
     } finally {

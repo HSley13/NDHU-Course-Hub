@@ -24,4 +24,5 @@ fi
 createdb "$DB_NAME"
 psql -v ON_ERROR_STOP=1 -q -d "$DB_NAME" -f docs/schema.sql
 psql -v ON_ERROR_STOP=1 -q -d "$DB_NAME" -f data/seed.sql
+psql -v ON_ERROR_STOP=1 -q -d "$DB_NAME" -f data/prerequisites.sql
 echo "Seeded '$DB_NAME': $(psql -tAq -d "$DB_NAME" -c 'SELECT COUNT(*) FROM course') courses."
