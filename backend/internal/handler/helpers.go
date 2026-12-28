@@ -3,6 +3,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // respondJSON writes a JSON response with the given status code.
@@ -83,4 +85,25 @@ func isUniqueViolation(err error) bool {
 // (e.g. enrolling in a program_id that doesn't exist).
 func isForeignKeyViolation(err error) bool {
 	return pgErrorCode(err) == pgForeignKeyViolation
+}
+
+// targetExists checks that a polymorphic target (vote/report) points at a
+// live row. The schema can't enforce this with a FK because target_id may
+// reference different tables, so integrity is enforced here instead
+// (see docs/normalization_analysis.md).
+func targetExists(ctx context.Context, db *pgxpool.Pool, targetType string, targetID int) (bool, error) {
+	var query string
+	switch targetType {
+	case "post":
+		query = `SELECT EXISTS (SELECT 1 FROM post WHERE post_id = $1 AND is_deleted = false)`
+	case "comment":
+		query = `SELECT EXISTS (SELECT 1 FROM comment WHERE comment_id = $1 AND is_deleted = false)`
+	case "review":
+		query = `SELECT EXISTS (SELECT 1 FROM course_review WHERE review_id = $1)`
+	default:
+		return false, nil
+	}
+	var exists bool
+	err := db.QueryRow(ctx, query, targetID).Scan(&exists)
+	return exists, err
 }

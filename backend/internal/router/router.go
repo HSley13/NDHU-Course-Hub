@@ -135,8 +135,9 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 		})
 
 		// === Votes (public read for summary, auth write) ===
-		r.Get("/votes", voteHandler.GetVoteSummary)
+		r.With(optionalAuthMW).Get("/votes", voteHandler.GetVoteSummary)
 		r.With(authMW).Post("/votes", voteHandler.CastVote)
+		r.With(authMW).Delete("/votes/{id}", voteHandler.DeleteVote)
 
 		// === Reports (auth required for both) ===
 		r.Group(func(r chi.Router) {
