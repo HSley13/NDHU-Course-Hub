@@ -44,7 +44,7 @@ export default function VoteButtons({ targetType, targetId, score: initialScore,
       disabled={busy}
       onClick={() => cast(value)}
       className={`rounded-md px-1.5 text-base leading-none transition hover:bg-slate-100 ${
-        userVote === value ? (value > 0 ? 'text-brand-700' : 'text-rose-600') : 'text-slate-400'
+        userVote === value ? (value > 0 ? 'text-accent' : 'text-rose-600') : 'text-slate-400'
       }`}
     >
       {symbol}

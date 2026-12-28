@@ -47,7 +47,7 @@ export default function LoginPage() {
           {busy ? t('common.loading') : t('nav.login')}
         </button>
         <p className="text-center text-sm text-slate-500">
-          {t('auth.noAccount')} <Link to="/register" className="font-medium text-brand-700 hover:underline">{t('nav.register')}</Link>
+          {t('auth.noAccount')} <Link to="/register" className="font-medium text-accent hover:underline">{t('nav.register')}</Link>
         </p>
       </form>
     </div>

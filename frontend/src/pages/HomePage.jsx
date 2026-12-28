@@ -18,9 +18,9 @@ export default function HomePage() {
     <div className="space-y-10">
       <section className="rounded-2xl bg-gradient-to-br from-brand-700 to-brand-800 px-6 py-12 text-white sm:px-10">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t('app.name')}</h1>
-        <p className="mt-3 max-w-xl text-brand-100">{t('app.tagline')}</p>
+        <p className="mt-3 max-w-xl text-white/80">{t('app.tagline')}</p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link to="/courses" className="btn bg-white text-brand-800 hover:bg-brand-50">{t('home.browseCourses')}</Link>
+          <Link to="/courses" className="btn bg-white text-brand-800 hover:bg-white/90">{t('home.browseCourses')}</Link>
           <Link to="/board" className="btn border border-white/40 text-white hover:bg-white/10">{t('home.joinCommunity')}</Link>
         </div>
       </section>

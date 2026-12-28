@@ -10,7 +10,7 @@ import { Empty, ErrorBox, Loading, LoginPrompt, PageTitle } from '../components/
 const STATUSES = ['completed', 'in_progress', 'planned']
 
 const statusStyle = {
-  completed: 'bg-brand-50 text-brand-800 border-brand-200',
+  completed: 'bg-brand-50 text-accent-strong border-brand-200',
   in_progress: 'bg-sky-50 text-sky-800 border-sky-200',
   planned: 'bg-amber-50 text-amber-800 border-amber-200',
 }
@@ -150,7 +150,7 @@ function EnrollmentCard({ enrollment, byCode, onChange }) {
           </p>
         </div>
         <div className="text-right">
-          <p className="text-2xl font-semibold tabular-nums text-brand-700">{Math.round(p.progress_percent)}%</p>
+          <p className="text-2xl font-semibold tabular-nums text-accent">{Math.round(p.progress_percent)}%</p>
           <p className="text-xs text-slate-500">{t('progress.earned', { earned: p.earned_credits, target: p.target_credits })}</p>
         </div>
       </div>
@@ -207,13 +207,13 @@ function CourseChecklist({ programId, byCode, onChange }) {
           return (
             <li key={c.course_code} className="flex items-center gap-3 py-2">
               <span className="w-24 shrink-0 font-mono text-xs text-slate-500">{c.course_code}</span>
-              <Link to={`/courses/${c.course_code}`} className="min-w-0 flex-1 truncate text-sm hover:text-brand-700">
+              <Link to={`/courses/${c.course_code}`} className="min-w-0 flex-1 truncate text-sm hover:text-accent">
                 {localized(c, 'name')}
               </Link>
               <span className="hidden text-xs text-slate-500 sm:block">{t('common.credits', { count: c.credits })}</span>
               <select
                 aria-label={`${c.course_code} ${t('courses.myStatus')}`}
-                className={`rounded-lg border px-2 py-1 text-xs font-medium ${statusStyle[status] || 'border-slate-200 bg-white text-slate-500'}`}
+                className={`rounded-lg border px-2 py-1 text-xs font-medium ${statusStyle[status] || 'border-slate-200 bg-surface text-slate-500'}`}
                 value={status}
                 disabled={busyCode === c.course_code}
                 onChange={(e) => setStatus(c, e.target.value)}

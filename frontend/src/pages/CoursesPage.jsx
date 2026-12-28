@@ -62,7 +62,7 @@ export default function CoursesPage() {
 
   const tabClass = (active) =>
     `rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
-      active ? 'bg-brand-700 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
+      active ? 'bg-brand-700 text-white' : 'bg-surface text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
     }`
 
   return (
@@ -137,7 +137,7 @@ function ProgramGroup({ program, programId, courses }) {
     <section className="card p-0">
       <header className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-3">
         <h2 className="font-semibold text-slate-900">{program ? localized(program, 'name') : programId}</h2>
-        <span className={`chip ${isElective ? 'bg-amber-50 text-amber-700' : 'bg-brand-50 text-brand-700'}`}>
+        <span className={`chip ${isElective ? 'bg-amber-50 text-amber-700' : 'bg-brand-50 text-accent'}`}>
           {isElective ? t('courses.electiveTrack') : t('courses.requiredTrack')}
         </span>
         {program?.required_credits > 0 && (

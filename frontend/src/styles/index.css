@@ -8,13 +8,18 @@
   --color-brand-600: #059669;
   --color-brand-700: #047857;
   --color-brand-800: #065f46;
+
+  /* Semantic tokens: redefined for dark mode, see the .dark block */
+  --color-surface: #ffffff;      /* cards, inputs, header */
+  --color-accent: #047857;       /* green links / chip text (brand-700) */
+  --color-accent-strong: #065f46; /* emphasized green text (brand-800) */
   --font-sans: "Inter", "Noto Sans TC", ui-sans-serif, system-ui, sans-serif;
 }
 
 /* Reusable classes. @utility (not @layer components) so they can be
    composed with @apply and variants, per Tailwind v4. */
 @utility card {
-  @apply rounded-xl border border-slate-200 bg-white p-4 shadow-sm;
+  @apply rounded-xl border border-slate-200 bg-surface p-4 shadow-sm;
 }
 
 @utility btn {
@@ -26,7 +31,7 @@
 }
 
 @utility btn-secondary {
-  @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
+  @apply btn border border-slate-300 bg-surface text-slate-700 hover:bg-slate-50;
 }
 
 @utility btn-ghost {
@@ -34,7 +39,7 @@
 }
 
 @utility input {
-  @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100;
+  @apply w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100;
 }
 
 @utility label {
@@ -43,4 +48,55 @@
 
 @utility chip {
   @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium;
+}
+
+/* ---- Dark mode ----
+   Enabled by a "dark" class on <html> (see src/utils/theme.js), so the
+   choice can follow the OS or be forced by the user.
+
+   Tailwind v4 compiles theme colors to CSS variables, so instead of adding
+   dark: variants to every class we redefine the palette:
+     - the slate scale is mirrored (text, borders and muted backgrounds swap ends)
+     - light accent tints (x-50/100/200) become translucent tints of the hue
+     - accent text shades (x-600..800) become their lighter counterparts
+   Button backgrounds (brand-600..800) are untouched and keep white text. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark {
+  color-scheme: dark; /* native form controls and scrollbars */
+
+  --color-surface: oklch(20.8% 0.042 265.755);
+  --color-accent: oklch(76.5% 0.177 163.223);
+  --color-accent-strong: oklch(84.5% 0.143 164.978);
+
+  --color-slate-50: oklch(12.9% 0.042 264.695);
+  --color-slate-100: oklch(27.9% 0.041 260.031);
+  --color-slate-200: oklch(31% 0.043 258.5);
+  --color-slate-300: oklch(44.6% 0.043 257.281);
+  --color-slate-400: oklch(55.4% 0.046 257.417);
+  --color-slate-500: oklch(70.4% 0.04 256.788);
+  --color-slate-600: oklch(80% 0.03 254);
+  --color-slate-700: oklch(86.9% 0.022 252.894);
+  --color-slate-800: oklch(92.9% 0.013 255.508);
+  --color-slate-900: oklch(96.8% 0.007 247.896);
+
+  --color-brand-50: color-mix(in oklab, #10b981 16%, transparent);
+  --color-brand-100: color-mix(in oklab, #10b981 30%, transparent);
+  --color-brand-200: color-mix(in oklab, #10b981 40%, transparent);
+
+  --color-amber-50: color-mix(in oklab, oklch(76.9% 0.188 70.08) 16%, transparent);
+  --color-amber-200: color-mix(in oklab, oklch(76.9% 0.188 70.08) 40%, transparent);
+  --color-amber-700: oklch(87.9% 0.169 91.605);
+  --color-amber-800: oklch(92.4% 0.12 95.746);
+
+  --color-sky-50: color-mix(in oklab, oklch(68.5% 0.169 237.323) 16%, transparent);
+  --color-sky-200: color-mix(in oklab, oklch(68.5% 0.169 237.323) 40%, transparent);
+  --color-sky-800: oklch(90.1% 0.058 230.902);
+
+  --color-red-50: color-mix(in oklab, oklch(63.7% 0.237 25.331) 16%, transparent);
+  --color-red-200: color-mix(in oklab, oklch(63.7% 0.237 25.331) 40%, transparent);
+  --color-red-600: oklch(70.4% 0.191 22.216);
+  --color-red-700: oklch(80.8% 0.114 19.571);
+
+  --color-rose-600: oklch(71.2% 0.194 13.428);
 }

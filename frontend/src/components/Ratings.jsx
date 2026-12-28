@@ -25,7 +25,7 @@ export function RatingInput({ label, value, onChange, name }) {
         {[1, 2, 3, 4, 5].map((n) => (
           <label key={n}
             className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border text-sm font-medium transition ${
-              value === n ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
+              value === n ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-surface text-slate-600 hover:bg-slate-50'
             }`}>
             <input type="radio" name={name} value={n} checked={value === n} onChange={() => onChange(n)} className="sr-only" required />
             {n}

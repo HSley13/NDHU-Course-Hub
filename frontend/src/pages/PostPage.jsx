@@ -45,7 +45,7 @@ export default function PostPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link to="/board" className="mb-4 inline-block text-sm text-slate-500 hover:text-brand-700">← {t('board.title')}</Link>
+      <Link to="/board" className="mb-4 inline-block text-sm text-slate-500 hover:text-accent">← {t('board.title')}</Link>
 
       <article className="card flex gap-4">
         <VoteButtons vertical targetType="post" targetId={p.post_id} score={p.score} userVote={p.user_vote} key={p.post_id} />
@@ -78,7 +78,7 @@ export default function PostPage() {
           <CommentForm postId={p.post_id} onDone={post.reload} />
         ) : (
           <p className="card text-sm text-slate-500">
-            <Link to="/login" className="text-brand-700 hover:underline">{t('nav.login')}</Link> — {t('board.loginToComment')}
+            <Link to="/login" className="text-accent hover:underline">{t('nav.login')}</Link> — {t('board.loginToComment')}
           </p>
         )}
         {tree.length === 0 ? (
