@@ -1,13 +1,14 @@
 // Rate limiting middleware to protect auth endpoints from brute force.
 //
 // How it works:
-//   - Tracks request counts per IP address in a sync.Map
+//   - Tracks request counts per IP address in a mutex-guarded map
 //   - Each IP gets a bucket that refills over time (token bucket algorithm)
 //   - When the bucket is empty, requests get 429 Too Many Requests
 //   - Stale buckets are cleaned up periodically to prevent memory leaks
 package middleware
 
 import (
+	"net"
 	"net/http"
 	"sync"
 	"time"
@@ -21,9 +22,10 @@ type bucket struct {
 
 // RateLimiter holds the shared state for rate limiting.
 type RateLimiter struct {
-	buckets         sync.Map // map[string]*bucket — keyed by IP
-	rate            float64  // tokens added per second
-	maxTokens       float64  // max tokens a bucket can hold
+	mu              sync.Mutex
+	buckets         map[string]*bucket // keyed by client IP
+	rate            float64            // tokens added per second
+	maxTokens       float64            // max tokens a bucket can hold
 	cleanupInterval time.Duration
 }
 
@@ -35,6 +37,7 @@ type RateLimiter struct {
 //   - Then slows down to 1 per second (stops brute force)
 func NewRateLimiter(rate float64, burst int) *RateLimiter {
 	rl := &RateLimiter{
+		buckets:         make(map[string]*bucket),
 		rate:            rate,
 		maxTokens:       float64(burst),
 		cleanupInterval: 5 * time.Minute,
@@ -52,11 +55,16 @@ func NewRateLimiter(rate float64, burst int) *RateLimiter {
 func (rl *RateLimiter) Allow(ip string) bool {
 	now := time.Now()
 
-	val, _ := rl.buckets.LoadOrStore(ip, &bucket{
-		tokens:   rl.maxTokens,
-		lastSeen: now,
-	})
-	b := val.(*bucket)
+	// The mutex makes the read-refill-consume sequence atomic; without it,
+	// concurrent requests from one IP could race on the same bucket.
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+
+	b, ok := rl.buckets[ip]
+	if !ok {
+		b = &bucket{tokens: rl.maxTokens, lastSeen: now}
+		rl.buckets[ip] = b
+	}
 
 	// Refill tokens based on elapsed time since last request
 	elapsed := now.Sub(b.lastSeen).Seconds()
@@ -77,11 +85,18 @@ func (rl *RateLimiter) Allow(ip string) bool {
 // Limit returns HTTP middleware that rate-limits by client IP.
 func (rl *RateLimiter) Limit(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ip := r.RemoteAddr // In production behind a proxy, use X-Forwarded-For
+		// RemoteAddr is "ip:port"; key on the IP only, otherwise every new
+		// connection (new ephemeral port) would get a fresh bucket.
+		// Behind nginx, chi's RealIP middleware has already rewritten
+		// RemoteAddr from X-Real-IP.
+		ip, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			ip = r.RemoteAddr
+		}
 
 		if !rl.Allow(ip) {
 			w.Header().Set("Retry-After", "1")
-			http.Error(w, `{"error":"too many requests"}`, http.StatusTooManyRequests)
+			writeJSONError(w, http.StatusTooManyRequests, "too many requests")
 			return
 		}
 
@@ -94,12 +109,12 @@ func (rl *RateLimiter) cleanup() {
 	for {
 		time.Sleep(rl.cleanupInterval)
 		cutoff := time.Now().Add(-rl.cleanupInterval)
-		rl.buckets.Range(func(key, value interface{}) bool {
-			b := value.(*bucket)
+		rl.mu.Lock()
+		for ip, b := range rl.buckets {
 			if b.lastSeen.Before(cutoff) {
-				rl.buckets.Delete(key)
+				delete(rl.buckets, ip)
 			}
-			return true
-		})
+		}
+		rl.mu.Unlock()
 	}
 }
