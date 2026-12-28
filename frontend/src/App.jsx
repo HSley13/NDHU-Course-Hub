@@ -7,6 +7,7 @@ import RegisterPage from './pages/RegisterPage'
 import CoursesPage from './pages/CoursesPage'
 import CourseDetailPage from './pages/CourseDetailPage'
 import ProgressPage from './pages/ProgressPage'
+import PostPage from './pages/PostPage'
 import NewPostPage from './pages/NewPostPage'
 import BoardPage from './pages/BoardPage'
 
@@ -24,6 +25,7 @@ export default function App() {
         <Route path="/progress" element={<ProgressPage />} />
         <Route path="/board" element={<BoardPage />} />
         <Route path="/board/new" element={<NewPostPage />} />
+        <Route path="/board/:id" element={<PostPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="*" element={<NotFound />} />
