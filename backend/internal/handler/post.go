@@ -65,6 +65,13 @@ func (h *PostHandler) ListCategories(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, categories)
 }
 
+// Search expressions, identical to the ones indexed in docs/schema.sql
+// (idx_post_fts, idx_post_trgm) so the planner can use those indexes.
+const (
+	postFTS      = `(setweight(to_tsvector('english', p.title), 'A') || setweight(to_tsvector('english', p.body), 'B'))`
+	postHaystack = `(p.title || ' ' || p.body)`
+)
+
 // postSelect is the shared SELECT for posts. $1 is always the viewer's
 // user_id (0 when logged out) and is used for user_vote.
 const postSelect = `SELECT p.post_id, p.user_id, u.username, u.display_name,
@@ -110,7 +117,9 @@ func (h *PostHandler) getPost(ctx context.Context, postID, viewerID int) (model.
 }
 
 // ListPosts returns a page of posts, newest first by default.
-// GET /api/v1/posts?category_id=3&course_code=CSIE_202&q=exam&sort=new|top&page=1&limit=20
+// GET /api/v1/posts?category_id=3&course_code=CSIE_202&q=exam&sort=new|top|relevance&page=1&limit=20
+//
+// With q, sort defaults to relevance.
 //
 // Response: {"posts": [...], "page": 1, "limit": 20, "has_more": true}
 func (h *PostHandler) ListPosts(w http.ResponseWriter, r *http.Request) {
@@ -147,16 +156,38 @@ func (h *PostHandler) ListPosts(w http.ResponseWriter, r *http.Request) {
 		args = append(args, strings.ToUpper(code))
 		argIdx++
 	}
-	if q := strings.TrimSpace(params.Get("q")); q != "" {
-		escaped := escapeLike(q)
-		query += ` AND (p.title ILIKE $` + itoa(argIdx) + ` OR p.body ILIKE $` + itoa(argIdx) + `)`
-		args = append(args, "%"+escaped+"%")
-		argIdx++
+	q := strings.TrimSpace(params.Get("q"))
+	relevance := ""
+	if q != "" {
+		// A post matches when any of these hits (OR):
+		//   1. full-text search — English stemming ("studying" finds "study")
+		//   2. substring (ILIKE) — the only option for unspaced Chinese
+		//   3. trigram word similarity (<%) — tolerates typos
+		// The expressions match idx_post_fts / idx_post_trgm exactly.
+		qIdx, patIdx := itoa(argIdx), itoa(argIdx+1)
+		query += ` AND (` + postFTS + ` @@ websearch_to_tsquery('english', $` + qIdx + `)
+		            OR ` + postHaystack + ` ILIKE $` + patIdx + `
+		            OR $` + qIdx + ` <% ` + postHaystack + `)`
+		args = append(args, q, "%"+escapeLike(q)+"%")
+		argIdx += 2
+
+		// Relevance: weighted full-text rank, plus boosts for a title hit
+		// and for close fuzzy matches, so Chinese and typo matches rank too.
+		relevance = `ts_rank(` + postFTS + `, websearch_to_tsquery('english', $` + qIdx + `)) * 2
+		    + CASE WHEN p.title ILIKE $` + patIdx + ` THEN 1 ELSE 0 END
+		    + CASE WHEN p.body ILIKE $` + patIdx + ` THEN 0.3 ELSE 0 END
+		    + word_similarity($` + qIdx + `, p.title)`
 	}
 
-	switch params.Get("sort") {
-	case "top":
+	sort := params.Get("sort")
+	if sort == "" && relevance != "" {
+		sort = "relevance"
+	}
+	switch {
+	case sort == "top":
 		query += ` ORDER BY score DESC, p.created_at DESC`
+	case sort == "relevance" && relevance != "":
+		query += ` ORDER BY ` + relevance + ` DESC, p.created_at DESC`
 	default:
 		query += ` ORDER BY p.created_at DESC`
 	}
