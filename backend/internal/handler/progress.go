@@ -12,13 +12,17 @@
 package handler
 
 import (
+	"context"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/HSley13/ndhu-student-hub/internal/middleware"
 	"github.com/HSley13/ndhu-student-hub/internal/model"
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -28,10 +32,97 @@ type ProgressHandler struct {
 }
 
 // ==========================================
+// PROGRESS — computed, never stored
+// ==========================================
+
+// progressQuery aggregates one row per enrollment of user $1.
+//
+// LEFT JOINs keep programs with no courses (they'd vanish with an inner
+// join) and courses the student hasn't touched yet. The completion join is
+// on e.user_id so each enrollment only counts its own student's records.
+const progressQuery = `SELECT
+	e.enrollment_id, p.program_id, p.name_en, p.name_zh, p.required_credits,
+	COUNT(c.course_id) AS total_courses,
+	COUNT(cc.completion_id) FILTER (WHERE cc.status = 'completed')   AS completed_courses,
+	COUNT(cc.completion_id) FILTER (WHERE cc.status = 'in_progress') AS in_progress_courses,
+	COUNT(cc.completion_id) FILTER (WHERE cc.status = 'planned')     AS planned_courses,
+	COALESCE(SUM(c.credits), 0) AS total_credits,
+	COALESCE(SUM(c.credits) FILTER (WHERE cc.status = 'completed'), 0) AS earned_credits
+	FROM user_enrollment e
+	JOIN program p ON p.program_id = e.program_id
+	LEFT JOIN course c ON c.program_id = p.program_id
+	LEFT JOIN course_completion cc ON cc.course_id = c.course_id AND cc.user_id = e.user_id
+	WHERE e.user_id = $1`
+
+const progressGroupBy = ` GROUP BY e.enrollment_id, p.program_id`
+
+func scanProgress(row pgx.Row) (model.ProgramProgress, error) {
+	var pr model.ProgramProgress
+	var requiredCredits int
+	err := row.Scan(
+		&pr.EnrollmentID, &pr.ProgramID, &pr.ProgramNameEN, &pr.ProgramNameZH, &requiredCredits,
+		&pr.TotalCourses, &pr.CompletedCourses, &pr.InProgressCourses, &pr.PlannedCourses,
+		&pr.TotalCredits, &pr.EarnedCredits,
+	)
+	if err != nil {
+		return pr, err
+	}
+	computeProgress(&pr, requiredCredits)
+	return pr, nil
+}
+
+// computeProgress fills TargetCredits, RemainingCredits and ProgressPercent.
+//
+// Elective tracks often require only some of their courses (e.g. 21 of 40
+// credits), so the target is the program's required_credits when set;
+// programs seeded with 0 have no fixed requirement and use the sum of all
+// their course credits. Progress is capped at 100%.
+func computeProgress(pr *model.ProgramProgress, requiredCredits int) {
+	pr.TargetCredits = requiredCredits
+	if pr.TargetCredits <= 0 {
+		pr.TargetCredits = pr.TotalCredits
+	}
+
+	pr.RemainingCredits = pr.TargetCredits - pr.EarnedCredits
+	if pr.RemainingCredits < 0 {
+		pr.RemainingCredits = 0
+	}
+
+	pr.ProgressPercent = 0
+	if pr.TargetCredits > 0 {
+		pr.ProgressPercent = float64(pr.EarnedCredits) / float64(pr.TargetCredits) * 100.0
+		if pr.ProgressPercent > 100 {
+			pr.ProgressPercent = 100
+		}
+	}
+}
+
+// listProgress returns progress for every enrollment of userID, keyed by
+// enrollment_id.
+func listProgress(ctx context.Context, db *pgxpool.Pool, userID int) (map[int]model.ProgramProgress, error) {
+	rows, err := db.Query(ctx, progressQuery+progressGroupBy, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[int]model.ProgramProgress{}
+	for rows.Next() {
+		pr, err := scanProgress(rows)
+		if err != nil {
+			return nil, err
+		}
+		out[pr.EnrollmentID] = pr
+	}
+	return out, rows.Err()
+}
+
+// ==========================================
 // ENROLLMENTS — which programs is the student in?
 // ==========================================
 
-// ListEnrollments returns all program enrollments for the authenticated user.
+// ListEnrollments returns all program enrollments for the authenticated user,
+// each with its computed progress so a dashboard needs only one request.
 // GET /api/v1/enrollments
 func (h *ProgressHandler) ListEnrollments(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r.Context())
@@ -39,7 +130,7 @@ func (h *ProgressHandler) ListEnrollments(w http.ResponseWriter, r *http.Request
 	rows, err := h.DB.Query(
 		r.Context(),
 		`SELECT e.enrollment_id, e.user_id, e.program_id, e.enrolled_at, e.is_active,
-		        p.name_en, p.name_zh, p.department_id
+		        p.name_en, p.name_zh, p.department_id, p.program_type
 		 FROM user_enrollment e
 		 JOIN program p ON p.program_id = e.program_id
 		 WHERE e.user_id = $1
@@ -55,22 +146,35 @@ func (h *ProgressHandler) ListEnrollments(w http.ResponseWriter, r *http.Request
 
 	type EnrollmentWithProgram struct {
 		model.UserEnrollment
-		ProgramNameEN string `json:"program_name_en"`
-		ProgramNameZH string `json:"program_name_zh"`
-		DepartmentID  string `json:"department_id"`
+		ProgramNameEN string                `json:"program_name_en"`
+		ProgramNameZH string                `json:"program_name_zh"`
+		DepartmentID  string                `json:"department_id"`
+		ProgramType   string                `json:"program_type"`
+		Progress      model.ProgramProgress `json:"progress"`
 	}
 
-	var results []EnrollmentWithProgram
+	results := []EnrollmentWithProgram{}
 	for rows.Next() {
 		var e EnrollmentWithProgram
 		if err := rows.Scan(
 			&e.EnrollmentID, &e.UserID, &e.ProgramID, &e.EnrolledAt, &e.IsActive,
-			&e.ProgramNameEN, &e.ProgramNameZH, &e.DepartmentID,
+			&e.ProgramNameEN, &e.ProgramNameZH, &e.DepartmentID, &e.ProgramType,
 		); err != nil {
 			log.Printf("ERROR scanning enrollment: %v", err)
 			continue
 		}
 		results = append(results, e)
+	}
+	rows.Close()
+
+	progress, err := listProgress(r.Context(), h.DB, userID)
+	if err != nil {
+		log.Printf("ERROR computing progress: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to compute progress")
+		return
+	}
+	for i := range results {
+		results[i].Progress = progress[results[i].EnrollmentID]
 	}
 
 	respondJSON(w, http.StatusOK, results)
@@ -100,7 +204,7 @@ func (h *ProgressHandler) CreateEnrollment(w http.ResponseWriter, r *http.Reques
 		`INSERT INTO user_enrollment (user_id, program_id)
 		 VALUES ($1, $2)
 		 RETURNING enrollment_id, user_id, program_id, enrolled_at, is_active`,
-		userID, req.ProgramID,
+		userID, strings.ToUpper(req.ProgramID),
 	).Scan(
 		&enrollment.EnrollmentID, &enrollment.UserID, &enrollment.ProgramID,
 		&enrollment.EnrolledAt, &enrollment.IsActive,
@@ -108,6 +212,10 @@ func (h *ProgressHandler) CreateEnrollment(w http.ResponseWriter, r *http.Reques
 	if err != nil {
 		if isUniqueViolation(err) {
 			respondError(w, http.StatusConflict, "already enrolled in this program")
+			return
+		}
+		if isForeignKeyViolation(err) {
+			respondError(w, http.StatusNotFound, "program not found")
 			return
 		}
 		log.Printf("ERROR creating enrollment: %v", err)
@@ -120,6 +228,9 @@ func (h *ProgressHandler) CreateEnrollment(w http.ResponseWriter, r *http.Reques
 
 // DeleteEnrollment removes a program enrollment.
 // DELETE /api/v1/enrollments/{id}
+//
+// Course completions are kept: they belong to the student, not the program
+// enrollment, and still count if the student re-enrolls.
 func (h *ProgressHandler) DeleteEnrollment(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r.Context())
 	enrollmentID, err := strconv.Atoi(chi.URLParam(r, "id"))
@@ -159,56 +270,20 @@ func (h *ProgressHandler) GetProgress(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// First verify the enrollment belongs to this user and get the program_id
-	var programID string
-	err = h.DB.QueryRow(
+	// Filtering on e.user_id = $1 also verifies the enrollment is the caller's
+	progress, err := scanProgress(h.DB.QueryRow(
 		r.Context(),
-		`SELECT program_id FROM user_enrollment
-		 WHERE enrollment_id = $1 AND user_id = $2`,
-		enrollmentID, userID,
-	).Scan(&programID)
-	if err != nil {
+		progressQuery+` AND e.enrollment_id = $2`+progressGroupBy,
+		userID, enrollmentID,
+	))
+	if errors.Is(err, pgx.ErrNoRows) {
 		respondError(w, http.StatusNotFound, "enrollment not found")
 		return
 	}
-
-	// Compute progress: total courses/credits in program vs completed by user
-	var progress model.ProgramProgress
-	err = h.DB.QueryRow(
-		r.Context(),
-		`SELECT
-			p.program_id,
-			p.name_en,
-			p.name_zh,
-			-- Total courses in the program
-			COUNT(c.course_code) AS total_courses,
-			-- Courses the student has completed (status = 'completed')
-			COUNT(cc.completion_id) FILTER (WHERE cc.status = 'completed') AS completed_courses,
-			-- Total credits across all courses in the program
-			COALESCE(SUM(c.credits), 0) AS total_credits,
-			-- Credits earned (only from completed courses)
-			COALESCE(SUM(c.credits) FILTER (WHERE cc.status = 'completed'), 0) AS earned_credits
-		 FROM program p
-		 JOIN course c ON c.program_id = p.program_id
-		 LEFT JOIN course_completion cc
-			ON cc.course_code = c.course_code AND cc.user_id = $1
-		 WHERE p.program_id = $2
-		 GROUP BY p.program_id, p.name_en, p.name_zh`,
-		userID, programID,
-	).Scan(
-		&progress.ProgramID, &progress.ProgramNameEN, &progress.ProgramNameZH,
-		&progress.TotalCourses, &progress.CompletedCourses,
-		&progress.TotalCredits, &progress.EarnedCredits,
-	)
 	if err != nil {
 		log.Printf("ERROR computing progress: %v", err)
 		respondError(w, http.StatusInternalServerError, "failed to compute progress")
 		return
-	}
-
-	// Compute percentage (avoid division by zero)
-	if progress.TotalCredits > 0 {
-		progress.ProgressPercent = float64(progress.EarnedCredits) / float64(progress.TotalCredits) * 100.0
 	}
 
 	respondJSON(w, http.StatusOK, progress)
@@ -218,6 +293,11 @@ func (h *ProgressHandler) GetProgress(w http.ResponseWriter, r *http.Request) {
 // COMPLETIONS — which courses has the student done?
 // ==========================================
 
+// validCompletionStatus mirrors completion_status_enum.
+func validCompletionStatus(s string) bool {
+	return s == "completed" || s == "in_progress" || s == "planned"
+}
+
 // ListCompletions returns all course completion records for the user.
 // GET /api/v1/completions
 func (h *ProgressHandler) ListCompletions(w http.ResponseWriter, r *http.Request) {
@@ -225,11 +305,11 @@ func (h *ProgressHandler) ListCompletions(w http.ResponseWriter, r *http.Request
 
 	rows, err := h.DB.Query(
 		r.Context(),
-		`SELECT cc.completion_id, cc.user_id, cc.course_code, cc.semester_taken,
+		`SELECT cc.completion_id, cc.user_id, cc.course_id, c.course_code, cc.semester_taken,
 		        cc.grade, cc.status, cc.created_at,
-		        c.name_en, c.name_zh, c.credits
+		        c.name_en, c.name_zh, c.credits, c.program_id
 		 FROM course_completion cc
-		 JOIN course c ON c.course_code = cc.course_code
+		 JOIN course c ON c.course_id = cc.course_id
 		 WHERE cc.user_id = $1
 		 ORDER BY cc.created_at DESC`,
 		userID,
@@ -246,15 +326,16 @@ func (h *ProgressHandler) ListCompletions(w http.ResponseWriter, r *http.Request
 		CourseNameEN string `json:"course_name_en"`
 		CourseNameZH string `json:"course_name_zh"`
 		Credits      int    `json:"credits"`
+		ProgramID    string `json:"program_id"`
 	}
 
-	var results []CompletionWithCourse
+	results := []CompletionWithCourse{}
 	for rows.Next() {
 		var c CompletionWithCourse
 		if err := rows.Scan(
-			&c.CompletionID, &c.UserID, &c.CourseCode, &c.SemesterTaken,
+			&c.CompletionID, &c.UserID, &c.CourseID, &c.CourseCode, &c.SemesterTaken,
 			&c.Grade, &c.Status, &c.CreatedAt,
-			&c.CourseNameEN, &c.CourseNameZH, &c.Credits,
+			&c.CourseNameEN, &c.CourseNameZH, &c.Credits, &c.ProgramID,
 		); err != nil {
 			log.Printf("ERROR scanning completion: %v", err)
 			continue
@@ -285,24 +366,32 @@ func (h *ProgressHandler) CreateCompletion(w http.ResponseWriter, r *http.Reques
 		respondError(w, http.StatusBadRequest, "course_code and status are required")
 		return
 	}
-
-	// Validate status is one of the allowed ENUM values
-	if req.Status != "completed" && req.Status != "in_progress" && req.Status != "planned" {
+	if !validCompletionStatus(req.Status) {
 		respondError(w, http.StatusBadRequest, "status must be completed, in_progress, or planned")
 		return
 	}
+	if msg := validateCompletionFields(req.SemesterTaken, req.Grade); msg != "" {
+		respondError(w, http.StatusBadRequest, msg)
+		return
+	}
 
+	// INSERT ... SELECT resolves the public course_code to course_id;
+	// no row returned means the course doesn't exist.
 	var completion model.CourseCompletion
 	err := h.DB.QueryRow(
 		r.Context(),
-		`INSERT INTO course_completion (user_id, course_code, status, semester_taken, grade)
-		 VALUES ($1, $2, $3, $4, $5)
-		 RETURNING completion_id, user_id, course_code, semester_taken, grade, status, created_at`,
-		userID, req.CourseCode, req.Status, req.SemesterTaken, req.Grade,
+		`INSERT INTO course_completion (user_id, course_id, status, semester_taken, grade)
+		 SELECT $1, course_id, $3, $4, $5 FROM course WHERE course_code = $2
+		 RETURNING completion_id, user_id, course_id, semester_taken, grade, status, created_at`,
+		userID, strings.ToUpper(req.CourseCode), req.Status, req.SemesterTaken, req.Grade,
 	).Scan(
-		&completion.CompletionID, &completion.UserID, &completion.CourseCode,
+		&completion.CompletionID, &completion.UserID, &completion.CourseID,
 		&completion.SemesterTaken, &completion.Grade, &completion.Status, &completion.CreatedAt,
 	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		respondError(w, http.StatusNotFound, "course not found")
+		return
+	}
 	if err != nil {
 		if isUniqueViolation(err) {
 			respondError(w, http.StatusConflict, "completion record already exists for this course")
@@ -312,8 +401,20 @@ func (h *ProgressHandler) CreateCompletion(w http.ResponseWriter, r *http.Reques
 		respondError(w, http.StatusInternalServerError, "failed to create completion")
 		return
 	}
+	completion.CourseCode = strings.ToUpper(req.CourseCode)
 
 	respondJSON(w, http.StatusCreated, completion)
+}
+
+// validateCompletionFields checks lengths against the VARCHAR columns.
+func validateCompletionFields(semester, grade *string) string {
+	if semester != nil && len(*semester) > 20 {
+		return "semester_taken must be at most 20 characters"
+	}
+	if grade != nil && len(*grade) > 5 {
+		return "grade must be at most 5 characters"
+	}
+	return ""
 }
 
 // UpdateCompletion updates status or grade on a completion record.
@@ -335,25 +436,29 @@ func (h *ProgressHandler) UpdateCompletion(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	if req.Status != nil {
-		if *req.Status != "completed" && *req.Status != "in_progress" && *req.Status != "planned" {
-			respondError(w, http.StatusBadRequest, "status must be completed, in_progress, or planned")
-			return
-		}
+	if req.Status != nil && !validCompletionStatus(*req.Status) {
+		respondError(w, http.StatusBadRequest, "status must be completed, in_progress, or planned")
+		return
+	}
+	if msg := validateCompletionFields(req.SemesterTaken, req.Grade); msg != "" {
+		respondError(w, http.StatusBadRequest, msg)
+		return
 	}
 
 	var completion model.CourseCompletion
 	err = h.DB.QueryRow(
 		r.Context(),
-		`UPDATE course_completion
-		 SET status = COALESCE($1, status),
-		     semester_taken = COALESCE($2, semester_taken),
-		     grade = COALESCE($3, grade)
-		 WHERE completion_id = $4 AND user_id = $5
-		 RETURNING completion_id, user_id, course_code, semester_taken, grade, status, created_at`,
+		`UPDATE course_completion cc
+		 SET status = COALESCE($1, cc.status),
+		     semester_taken = COALESCE($2, cc.semester_taken),
+		     grade = COALESCE($3, cc.grade)
+		 FROM course c
+		 WHERE c.course_id = cc.course_id AND cc.completion_id = $4 AND cc.user_id = $5
+		 RETURNING cc.completion_id, cc.user_id, cc.course_id, c.course_code,
+		           cc.semester_taken, cc.grade, cc.status, cc.created_at`,
 		req.Status, req.SemesterTaken, req.Grade, completionID, userID,
 	).Scan(
-		&completion.CompletionID, &completion.UserID, &completion.CourseCode,
+		&completion.CompletionID, &completion.UserID, &completion.CourseID, &completion.CourseCode,
 		&completion.SemesterTaken, &completion.Grade, &completion.Status, &completion.CreatedAt,
 	)
 	if err != nil {
