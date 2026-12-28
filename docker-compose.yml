@@ -22,6 +22,7 @@ services:
       # Runs once, on first start with an empty volume (alphabetical order)
       - ./docs/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./data/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - ./data/prerequisites.sql:/docker-entrypoint-initdb.d/03-prerequisites.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d ndhu_student_hub"]
       interval: 5s

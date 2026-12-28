@@ -76,7 +76,7 @@ func runWithDatabase(m *testing.M) int {
 	testPool = pool
 
 	// Load the same files docker-compose mounts into initdb.d
-	for _, f := range []string{"../../../docs/schema.sql", "../../../data/seed.sql"} {
+	for _, f := range []string{"../../../docs/schema.sql", "../../../data/seed.sql", "../../../data/prerequisites.sql"} {
 		sql, err := os.ReadFile(filepath.Clean(f))
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "reading %s: %v\n", f, err)
