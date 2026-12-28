@@ -7,6 +7,7 @@ import { useAuth } from '../utils/AuthContext'
 import { localized, otherLang } from '../i18n'
 import { Empty, ErrorBox, Loading, TimeAgo } from '../components/ui'
 import { RatingInput, RatingMeter } from '../components/Ratings'
+import { effectiveStatus } from '../utils/progress'
 
 export default function CourseDetailPage() {
   const { code } = useParams()
@@ -42,13 +43,21 @@ export default function CourseDetailPage() {
               )}
             </Fact>
           </dl>
+          {c.equivalent_codes.length > 0 && (
+            <p className="mt-4 text-sm text-slate-500">
+              {t('courses.sameAs')}:{' '}
+              {c.equivalent_codes.map((eq) => (
+                <Link key={eq} to={`/courses/${eq}`} className="mr-2 font-mono text-accent hover:underline">{eq}</Link>
+              ))}
+            </p>
+          )}
         </section>
 
         <ReviewsSection code={code} reviews={reviews} />
       </div>
 
       <aside className="space-y-6">
-        <MyStatus code={code} />
+        <MyStatus course={c} />
         <section className="card">
           <h2 className="mb-3 font-semibold">{t('courses.reviews')}</h2>
           <RatingSummary summary={reviews.data?.summary || c.review_summary} />
@@ -82,7 +91,8 @@ function RatingSummary({ summary }) {
 }
 
 /** Lets a logged-in student set this course's completion status. */
-function MyStatus({ code }) {
+function MyStatus({ course }) {
+  const code = course.course_code
   const { t } = useTranslation()
   const { user } = useAuth()
   const completions = useAsync(() => (user ? api.completions() : Promise.resolve([])), [user?.user_id])
@@ -90,7 +100,9 @@ function MyStatus({ code }) {
   const [error, setError] = useState(null)
   if (!user) return null
 
-  const mine = completions.data?.find((c) => c.course_code === code.toUpperCase())
+  const byCode = Object.fromEntries((completions.data || []).map((c) => [c.course_code, c]))
+  const mine = byCode[code]
+  const effective = effectiveStatus(course, byCode)
 
   const change = async (status) => {
     setBusy(true)
@@ -117,6 +129,11 @@ function MyStatus({ code }) {
           <option key={s} value={s}>{t(`progress.status.${s}`)}</option>
         ))}
       </select>
+      {effective.viaCode && (
+        <p className="mt-2 text-xs text-accent-strong">
+          {t(`progress.status.${effective.status}`)} · {t('progress.viaEquivalent', { code: effective.viaCode })}
+        </p>
+      )}
       <div className="mt-2"><ErrorBox error={error} /></div>
     </section>
   )

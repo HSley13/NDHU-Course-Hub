@@ -107,7 +107,8 @@
     "notTracked": "Not tracked",
     "discussions": "Discussions about this course",
     "noDiscussions": "No posts linked to this course yet.",
-    "startDiscussion": "Start a discussion"
+    "startDiscussion": "Start a discussion",
+    "sameAs": "Also listed as"
   },
   "progress": {
     "title": "My Academic Progress",
@@ -129,7 +130,8 @@
       "completed": "Completed",
       "in_progress": "In progress",
       "planned": "Planned"
-    }
+    },
+    "viaEquivalent": "Counts via {{code}}"
   },
   "board": {
     "title": "Community Board",
