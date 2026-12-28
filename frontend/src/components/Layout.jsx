@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../utils/AuthContext'
+import ThemeToggle from './ThemeToggle'
 
 const navItems = [
   { to: '/courses', key: 'nav.courses' },
@@ -43,6 +44,7 @@ export default function Layout() {
           </nav>
 
           <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
             <button onClick={toggleLanguage} className="btn-ghost" aria-label="Switch language">
               {t('nav.language')}
             </button>

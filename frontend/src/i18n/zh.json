@@ -14,6 +14,12 @@
     "profile": "個人資料",
     "language": "EN"
   },
+  "theme": {
+    "label": "主題：{{theme}}（點擊切換）",
+    "system": "跟隨系統",
+    "light": "淺色",
+    "dark": "深色"
+  },
   "common": {
     "loading": "載入中…",
     "error": "發生錯誤。",
