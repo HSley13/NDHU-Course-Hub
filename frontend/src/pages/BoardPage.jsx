@@ -7,6 +7,7 @@ import { useAuth } from '../utils/AuthContext'
 import { localized } from '../i18n'
 import { Empty, ErrorBox, Loading, PageTitle, TimeAgo } from '../components/ui'
 import VoteButtons from '../components/VoteButtons'
+import { markdownExcerpt } from '../utils/markdown'
 
 export default function BoardPage() {
   const { t } = useTranslation()
@@ -142,7 +143,7 @@ function PostCard({ post, category }) {
         <PostMeta post={post} category={category} />
         <Link to={`/board/${post.post_id}`} className="mt-1 block">
           <h2 className="font-semibold text-slate-900 hover:text-accent">{post.title}</h2>
-          <p className="mt-1 line-clamp-2 text-sm text-slate-600">{post.body}</p>
+          <p className="mt-1 line-clamp-2 text-sm text-slate-600">{markdownExcerpt(post.body)}</p>
         </Link>
         <p className="mt-2 text-xs text-slate-500">{t('board.comments', { count: post.comment_count })}</p>
       </div>
