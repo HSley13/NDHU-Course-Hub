@@ -1,4 +1,7 @@
-version: "3.9"
+# One-command stack: `docker compose up --build`, then open http://localhost:5173
+#
+# Secrets and deployment settings come from an optional .env file next to
+# this one (see .env.example); the defaults are fine for local grading.
 
 services:
   db:
@@ -8,18 +11,22 @@ services:
     environment:
       POSTGRES_DB: ndhu_student_hub
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-    ports:
-      - "5432:5432"
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    # Not published to the host: only the backend talks to the database, and
+    # this avoids clashing with a local PostgreSQL on 5432. Uncomment to
+    # inspect the DB with psql/pgAdmin.
+    # ports:
+    #   - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./docs/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
-      - ./data/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql
+      # Runs once, on first start with an empty volume (alphabetical order)
+      - ./docs/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./data/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ndhu_student_hub"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   backend:
     build:
@@ -29,18 +36,27 @@ services:
     restart: unless-stopped
     ports:
       - "8080:8080"
-    env_file:
-      - ./backend/.env
     environment:
+      PORT: "8080"
+      ENV: ${ENV:-development}
       DB_HOST: db
       DB_PORT: "5432"
       DB_USER: postgres
-      DB_PASSWORD: postgres
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
       DB_NAME: ndhu_student_hub
       DB_SSLMODE: disable
+      # With ENV=production the backend refuses to start on the default secret
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      JWT_EXPIRY: ${JWT_EXPIRY:-24h}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
   frontend:
     build:
@@ -51,7 +67,8 @@ services:
     ports:
       - "5173:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   pgdata:
