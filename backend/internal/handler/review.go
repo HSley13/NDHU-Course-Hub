@@ -13,7 +13,6 @@
 package handler
 
 import (
-	"context"
 	"log"
 	"net/http"
 	"strconv"
@@ -35,7 +34,7 @@ func (h *ReviewHandler) ListReviews(w http.ResponseWriter, r *http.Request) {
 	courseCode := chi.URLParam(r, "code")
 
 	rows, err := h.DB.Query(
-		context.Background(),
+		r.Context(),
 		`SELECT review_id, user_id, course_code, rating, difficulty,
 		        workload, body, is_anonymous, created_at, updated_at
 		 FROM course_review
@@ -103,7 +102,7 @@ func (h *ReviewHandler) CreateReview(w http.ResponseWriter, r *http.Request) {
 
 	var rv model.CourseReview
 	err := h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`INSERT INTO course_review (user_id, course_code, rating, difficulty, workload, body, is_anonymous)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7)
 		 RETURNING review_id, user_id, course_code, rating, difficulty,
@@ -166,7 +165,7 @@ func (h *ReviewHandler) UpdateReview(w http.ResponseWriter, r *http.Request) {
 
 	var rv model.CourseReview
 	err = h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`UPDATE course_review
 		 SET rating = COALESCE($1, rating),
 		     difficulty = COALESCE($2, difficulty),
@@ -200,7 +199,7 @@ func (h *ReviewHandler) DeleteReview(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tag, err := h.DB.Exec(
-		context.Background(),
+		r.Context(),
 		`DELETE FROM course_review WHERE review_id = $1 AND user_id = $2`,
 		reviewID, userID,
 	)

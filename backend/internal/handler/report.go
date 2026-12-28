@@ -11,7 +11,6 @@
 package handler
 
 import (
-	"context"
 	"log"
 	"net/http"
 
@@ -59,7 +58,7 @@ func (h *ReportHandler) CreateReport(w http.ResponseWriter, r *http.Request) {
 
 	var report model.Report
 	err := h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`INSERT INTO report (reporter_id, target_type, target_id, reason, details)
 		 VALUES ($1, $2, $3, $4, $5)
 		 RETURNING report_id, reporter_id, target_type, target_id, reason, details, status, created_at`,
@@ -100,7 +99,7 @@ func (h *ReportHandler) ListReports(w http.ResponseWriter, r *http.Request) {
 
 	query += ` ORDER BY created_at DESC`
 
-	rows, err := h.DB.Query(context.Background(), query, args...)
+	rows, err := h.DB.Query(r.Context(), query, args...)
 	if err != nil {
 		log.Printf("ERROR listing reports: %v", err)
 		respondError(w, http.StatusInternalServerError, "failed to fetch reports")

@@ -5,7 +5,6 @@
 package handler
 
 import (
-	"context"
 	"log"
 	"net/http"
 
@@ -23,7 +22,7 @@ type DepartmentHandler struct {
 // GET /api/v1/departments
 func (h *DepartmentHandler) ListDepartments(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.DB.Query(
-		context.Background(),
+		r.Context(),
 		`SELECT department_id, name_en, name_zh, college_en, college_zh
 		 FROM department
 		 ORDER BY department_id`,
@@ -55,7 +54,7 @@ func (h *DepartmentHandler) GetDepartment(w http.ResponseWriter, r *http.Request
 
 	var d model.Department
 	err := h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`SELECT department_id, name_en, name_zh, college_en, college_zh
 		 FROM department WHERE department_id = $1`,
 		id,
@@ -74,7 +73,7 @@ func (h *DepartmentHandler) ListPrograms(w http.ResponseWriter, r *http.Request)
 	deptID := chi.URLParam(r, "id")
 
 	rows, err := h.DB.Query(
-		context.Background(),
+		r.Context(),
 		`SELECT program_id, department_id, name_en, name_zh, required_credits, program_type
 		 FROM program
 		 WHERE department_id = $1
@@ -112,7 +111,7 @@ func (h *DepartmentHandler) GetProgram(w http.ResponseWriter, r *http.Request) {
 	// Get program info
 	var p model.Program
 	err := h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`SELECT program_id, department_id, name_en, name_zh, required_credits, program_type
 		 FROM program WHERE program_id = $1`,
 		programID,
@@ -124,7 +123,7 @@ func (h *DepartmentHandler) GetProgram(w http.ResponseWriter, r *http.Request) {
 
 	// Get courses for this program
 	rows, err := h.DB.Query(
-		context.Background(),
+		r.Context(),
 		`SELECT course_code, program_id, name_en, name_zh, credits,
 		        typical_year, typical_semester, required_in_track
 		 FROM course
@@ -189,7 +188,7 @@ func (h *DepartmentHandler) ListCourses(w http.ResponseWriter, r *http.Request) 
 
 	query += ` ORDER BY program_id, typical_year NULLS LAST, course_code`
 
-	rows, err := h.DB.Query(context.Background(), query, args...)
+	rows, err := h.DB.Query(r.Context(), query, args...)
 	if err != nil {
 		log.Printf("ERROR listing courses: %v", err)
 		respondError(w, http.StatusInternalServerError, "failed to fetch courses")

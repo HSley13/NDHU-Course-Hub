@@ -12,7 +12,6 @@
 package handler
 
 import (
-	"context"
 	"log"
 	"net/http"
 	"strconv"
@@ -38,7 +37,7 @@ func (h *ProgressHandler) ListEnrollments(w http.ResponseWriter, r *http.Request
 	userID := middleware.GetUserID(r.Context())
 
 	rows, err := h.DB.Query(
-		context.Background(),
+		r.Context(),
 		`SELECT e.enrollment_id, e.user_id, e.program_id, e.enrolled_at, e.is_active,
 		        p.name_en, p.name_zh, p.department_id
 		 FROM user_enrollment e
@@ -97,7 +96,7 @@ func (h *ProgressHandler) CreateEnrollment(w http.ResponseWriter, r *http.Reques
 
 	var enrollment model.UserEnrollment
 	err := h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`INSERT INTO user_enrollment (user_id, program_id)
 		 VALUES ($1, $2)
 		 RETURNING enrollment_id, user_id, program_id, enrolled_at, is_active`,
@@ -130,7 +129,7 @@ func (h *ProgressHandler) DeleteEnrollment(w http.ResponseWriter, r *http.Reques
 	}
 
 	tag, err := h.DB.Exec(
-		context.Background(),
+		r.Context(),
 		`DELETE FROM user_enrollment WHERE enrollment_id = $1 AND user_id = $2`,
 		enrollmentID, userID,
 	)
@@ -163,7 +162,7 @@ func (h *ProgressHandler) GetProgress(w http.ResponseWriter, r *http.Request) {
 	// First verify the enrollment belongs to this user and get the program_id
 	var programID string
 	err = h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`SELECT program_id FROM user_enrollment
 		 WHERE enrollment_id = $1 AND user_id = $2`,
 		enrollmentID, userID,
@@ -176,7 +175,7 @@ func (h *ProgressHandler) GetProgress(w http.ResponseWriter, r *http.Request) {
 	// Compute progress: total courses/credits in program vs completed by user
 	var progress model.ProgramProgress
 	err = h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`SELECT
 			p.program_id,
 			p.name_en,
@@ -225,7 +224,7 @@ func (h *ProgressHandler) ListCompletions(w http.ResponseWriter, r *http.Request
 	userID := middleware.GetUserID(r.Context())
 
 	rows, err := h.DB.Query(
-		context.Background(),
+		r.Context(),
 		`SELECT cc.completion_id, cc.user_id, cc.course_code, cc.semester_taken,
 		        cc.grade, cc.status, cc.created_at,
 		        c.name_en, c.name_zh, c.credits
@@ -295,7 +294,7 @@ func (h *ProgressHandler) CreateCompletion(w http.ResponseWriter, r *http.Reques
 
 	var completion model.CourseCompletion
 	err := h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`INSERT INTO course_completion (user_id, course_code, status, semester_taken, grade)
 		 VALUES ($1, $2, $3, $4, $5)
 		 RETURNING completion_id, user_id, course_code, semester_taken, grade, status, created_at`,
@@ -345,7 +344,7 @@ func (h *ProgressHandler) UpdateCompletion(w http.ResponseWriter, r *http.Reques
 
 	var completion model.CourseCompletion
 	err = h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`UPDATE course_completion
 		 SET status = COALESCE($1, status),
 		     semester_taken = COALESCE($2, semester_taken),
@@ -376,7 +375,7 @@ func (h *ProgressHandler) DeleteCompletion(w http.ResponseWriter, r *http.Reques
 	}
 
 	tag, err := h.DB.Exec(
-		context.Background(),
+		r.Context(),
 		`DELETE FROM course_completion WHERE completion_id = $1 AND user_id = $2`,
 		completionID, userID,
 	)

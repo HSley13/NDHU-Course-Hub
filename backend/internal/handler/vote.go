@@ -14,7 +14,6 @@
 package handler
 
 import (
-	"context"
 	"log"
 	"net/http"
 
@@ -61,7 +60,7 @@ func (h *VoteHandler) CastVote(w http.ResponseWriter, r *http.Request) {
 	var existingVoteID int
 	var existingValue int
 	err := h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`SELECT vote_id, value FROM vote
 		 WHERE user_id = $1 AND target_type = $2 AND target_id = $3`,
 		userID, req.TargetType, req.TargetID,
@@ -72,7 +71,7 @@ func (h *VoteHandler) CastVote(w http.ResponseWriter, r *http.Request) {
 		if existingValue == req.Value {
 			// Same direction → remove the vote (toggle off)
 			_, err := h.DB.Exec(
-				context.Background(),
+				r.Context(),
 				`DELETE FROM vote WHERE vote_id = $1`,
 				existingVoteID,
 			)
@@ -91,7 +90,7 @@ func (h *VoteHandler) CastVote(w http.ResponseWriter, r *http.Request) {
 
 		// Opposite direction → flip the vote
 		_, err = h.DB.Exec(
-			context.Background(),
+			r.Context(),
 			`UPDATE vote SET value = $1 WHERE vote_id = $2`,
 			req.Value, existingVoteID,
 		)
@@ -111,7 +110,7 @@ func (h *VoteHandler) CastVote(w http.ResponseWriter, r *http.Request) {
 	// No existing vote → create a new one
 	var voteID int
 	err = h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`INSERT INTO vote (user_id, target_type, target_id, value)
 		 VALUES ($1, $2, $3, $4)
 		 RETURNING vote_id`,
@@ -150,7 +149,7 @@ func (h *VoteHandler) GetVoteSummary(w http.ResponseWriter, r *http.Request) {
 	// Count upvotes and downvotes
 	var upvotes, downvotes int
 	err := h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`SELECT
 			COUNT(*) FILTER (WHERE value = 1) AS upvotes,
 			COUNT(*) FILTER (WHERE value = -1) AS downvotes
@@ -169,7 +168,7 @@ func (h *VoteHandler) GetVoteSummary(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r.Context())
 	if userID != 0 {
 		_ = h.DB.QueryRow(
-			context.Background(),
+			r.Context(),
 			`SELECT value FROM vote
 			 WHERE user_id = $1 AND target_type = $2 AND target_id = $3`,
 			userID, targetType, targetID,

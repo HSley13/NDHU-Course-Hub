@@ -10,7 +10,6 @@
 package handler
 
 import (
-	"context"
 	"log"
 	"net/http"
 	"strconv"
@@ -30,7 +29,7 @@ type PostHandler struct {
 // GET /api/v1/categories
 func (h *PostHandler) ListCategories(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.DB.Query(
-		context.Background(),
+		r.Context(),
 		`SELECT category_id, name_en, name_zh, description, sort_order
 		 FROM category
 		 ORDER BY sort_order`,
@@ -88,7 +87,7 @@ func (h *PostHandler) ListPosts(w http.ResponseWriter, r *http.Request) {
 	query += ` ORDER BY created_at DESC LIMIT $` + itoa(argIdx) + ` OFFSET $` + itoa(argIdx+1)
 	args = append(args, limit, offset)
 
-	rows, err := h.DB.Query(context.Background(), query, args...)
+	rows, err := h.DB.Query(r.Context(), query, args...)
 	if err != nil {
 		log.Printf("ERROR listing posts: %v", err)
 		respondError(w, http.StatusInternalServerError, "failed to fetch posts")
@@ -125,7 +124,7 @@ func (h *PostHandler) GetPost(w http.ResponseWriter, r *http.Request) {
 	// Get the post
 	var p model.Post
 	err = h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`SELECT post_id, user_id, category_id, title, body,
 		        is_anonymous, created_at, updated_at
 		 FROM post
@@ -143,7 +142,7 @@ func (h *PostHandler) GetPost(w http.ResponseWriter, r *http.Request) {
 
 	// Get comments for this post
 	rows, err := h.DB.Query(
-		context.Background(),
+		r.Context(),
 		`SELECT comment_id, post_id, user_id, parent_comment_id, body,
 		        is_anonymous, created_at, updated_at
 		 FROM comment
@@ -202,7 +201,7 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 
 	var post model.Post
 	err := h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`INSERT INTO post (user_id, category_id, title, body, is_anonymous)
 		 VALUES ($1, $2, $3, $4, $5)
 		 RETURNING post_id, user_id, category_id, title, body, is_anonymous, created_at, updated_at`,
@@ -241,7 +240,7 @@ func (h *PostHandler) UpdatePost(w http.ResponseWriter, r *http.Request) {
 
 	var post model.Post
 	err = h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`UPDATE post
 		 SET title = COALESCE($1, title),
 		     body = COALESCE($2, body),
@@ -269,7 +268,7 @@ func (h *PostHandler) DeletePost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tag, err := h.DB.Exec(
-		context.Background(),
+		r.Context(),
 		`UPDATE post SET is_deleted = true, updated_at = NOW()
 		 WHERE post_id = $1 AND user_id = $2 AND is_deleted = false`,
 		postID, userID,
@@ -314,7 +313,7 @@ func (h *PostHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 
 	var comment model.Comment
 	err = h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`INSERT INTO comment (post_id, user_id, parent_comment_id, body, is_anonymous)
 		 VALUES ($1, $2, $3, $4, $5)
 		 RETURNING comment_id, post_id, user_id, parent_comment_id, body, is_anonymous, created_at, updated_at`,
@@ -352,7 +351,7 @@ func (h *PostHandler) UpdateComment(w http.ResponseWriter, r *http.Request) {
 
 	var comment model.Comment
 	err = h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`UPDATE comment
 		 SET body = $1, updated_at = NOW()
 		 WHERE comment_id = $2 AND user_id = $3 AND is_deleted = false
@@ -378,7 +377,7 @@ func (h *PostHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tag, err := h.DB.Exec(
-		context.Background(),
+		r.Context(),
 		`UPDATE comment SET is_deleted = true, updated_at = NOW()
 		 WHERE comment_id = $1 AND user_id = $2 AND is_deleted = false`,
 		commentID, userID,

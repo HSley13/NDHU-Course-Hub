@@ -14,7 +14,6 @@
 package handler
 
 import (
-	"context"
 	"log"
 	"net/http"
 	"strings"
@@ -75,7 +74,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	// Insert into database — parameterized query prevents SQL injection
 	var user model.User
 	err = h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`INSERT INTO "user" (email, username, password_hash, display_name)
 		 VALUES ($1, $2, $3, $4)
 		 RETURNING user_id, email, username, display_name, preferred_language, created_at, is_active`,
@@ -114,7 +113,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	// Look up user by email
 	var user model.User
 	err := h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`SELECT user_id, email, username, password_hash, display_name,
 		        preferred_language, created_at, is_active
 		 FROM "user"
@@ -162,7 +161,7 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 
 	var user model.User
 	err := h.DB.QueryRow(
-		context.Background(),
+		r.Context(),
 		`SELECT user_id, email, username, display_name, department_id,
 		        year_of_study, preferred_language, created_at, is_active
 		 FROM "user"
