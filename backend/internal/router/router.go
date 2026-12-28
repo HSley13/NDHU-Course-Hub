@@ -65,6 +65,7 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 	voteHandler := &handler.VoteHandler{DB: db}
 	reportHandler := &handler.ReportHandler{DB: db}
 	progressHandler := &handler.ProgressHandler{DB: db}
+	plannerHandler := &handler.PlannerHandler{DB: db}
 
 	// Auth middleware factory — validates JWT from HTTP-only cookie
 	authMW := middleware.Auth(cfg.JWTSecret)
@@ -104,6 +105,7 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 		r.Get("/programs/{id}/courses", deptHandler.ListProgramCourses)
 		r.Get("/courses", deptHandler.ListCourses)
 		r.Get("/courses/{code}", deptHandler.GetCourse)
+		r.With(optionalAuthMW).Get("/courses/{code}/prerequisites", plannerHandler.GetPrerequisites)
 
 		// === Community Board Categories (public) ===
 		r.Get("/categories", postHandler.ListCategories)

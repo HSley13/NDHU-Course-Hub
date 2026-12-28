@@ -200,6 +200,14 @@ type CourseReview struct {
 	IsMine        bool      `json:"is_mine"`
 }
 
+// PrerequisiteCourse is a course in another course's prerequisite chain.
+// Depth 1 means a direct prerequisite; Met is nil for logged-out viewers.
+type PrerequisiteCourse struct {
+	Course
+	Depth int   `json:"depth"`
+	Met   *bool `json:"met"`
+}
+
 // ReviewSummary aggregates all reviews of one course (computed, never stored).
 type ReviewSummary struct {
 	ReviewCount   int      `json:"review_count"`
