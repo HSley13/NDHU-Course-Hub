@@ -27,7 +27,7 @@ A bilingual (English / 中文) campus community platform for National Dong Hwa U
 ## Features
 
 ### 🎓 Course Browser
-- Pre-loaded curricula for **3 departments** (CSIE, Finance, Business Management), **12 programs**, **147 courses**
+- Pre-loaded curricula for **3 departments** (CSIE, Finance, Business Management), **12 programs**, **152 courses**
 - Filter by department, program, year, semester, required vs elective
 - Bilingual course names (English + 中文)
 - Credits and scheduling info at a glance
@@ -43,7 +43,7 @@ A bilingual (English / 中文) campus community platform for National Dong Hwa U
 - **8 categories**: Campus Life, Hualien Tips, Q&A, Confessions, Academics, Housing, Lost & Found, Marketplace
 - Per-post and per-comment **anonymity toggle** — choose visibility each time you post
 - Threaded replies (self-referencing comment → parent_comment)
-- Upvote / downvote system (one vote per user per target)
+- Upvote / downvote system (one vote per user per target; voting the other way flips it)
 - Report system for moderation (spam, harassment, misinformation, etc.)
 - Soft deletes — posts and comments are marked `is_deleted`, not removed
 
@@ -63,8 +63,9 @@ A bilingual (English / 中文) campus community platform for National Dong Hwa U
 - Passwords stored as bcrypt hashes, never plaintext
 - JWT-based authentication with HTTP-only cookies
 - Input validation and SQL injection prevention via parameterized queries
-- Rate limiting on auth endpoints
-- CORS configured for frontend origin only
+- Rate limiting on auth endpoints (per client IP)
+- CORS configured for frontend origin only (`FRONTEND_URL`)
+- Anonymous posts, comments and reviews return `"author": null` — the author's `user_id` is never serialized
 
 ---
 
@@ -100,12 +101,13 @@ The professor can `docker compose up` and have the full system running.
 | Router     | **chi** (go-chi/chi)      | Lightweight, idiomatic Go router with middleware        |
 | Database   | **PostgreSQL 16**         | ENUMs, CHECK constraints, partial indexes, mature FOSS  |
 | DB Driver  | **pgx** (jackc/pgx)       | Native Go PostgreSQL driver, connection pooling         |
-| Migrations | **golang-migrate**        | Version-controlled SQL migration files                  |
+| Schema     | **Plain SQL** (initdb)    | `docs/schema.sql` + `data/seed.sql` loaded on first start |
 | Auth       | **bcrypt** + **JWT**      | Industry standard password hashing + stateless tokens   |
 | Frontend   | **React 18** + **Vite**   | Fast dev server, component-based UI, huge ecosystem     |
 | i18n       | **react-i18next**         | Mature React internationalization library               |
-| Styling    | **Tailwind CSS**          | Utility-first, rapid UI development, responsive         |
+| Styling    | **Tailwind CSS v4**       | Utility-first, CSS-first config via `@tailwindcss/vite`  |
 | Container  | **Docker + Compose**      | One command to spin up the entire stack                  |
+| Testing    | **go test** + **embedded-postgres**, **Vitest** | Real-PostgreSQL API tests without Docker |
 
 ---
 
@@ -116,7 +118,7 @@ Full documentation lives in the `docs/` folder:
 - **[`docs/er_design.md`](docs/er_design.md)** — 12 entities, all attributes, relationships, cardinalities, and business rules
 - **[`docs/schema.sql`](docs/schema.sql)** — Complete PostgreSQL DDL with constraints, indexes, and seed data
 - **[`docs/normalization_analysis.md`](docs/normalization_analysis.md)** — BCNF verification for all 12 tables
-- **[`data/ndhu_curricula.json`](data/ndhu_curricula.json)** — Curriculum data for 3 departments, 12 programs, 147 courses
+- **[`data/ndhu_curricula.json`](data/ndhu_curricula.json)** — Curriculum data for 3 departments, 12 programs, 152 courses
 - **[`data/seed.sql`](data/seed.sql)** — SQL seed script for departments, programs, courses, and categories
 
 ### Entity Summary
@@ -182,13 +184,16 @@ Base URL: `http://localhost:8080/api/v1`
 | Method | Endpoint                           | Description                    | Auth |
 |--------|------------------------------------|--------------------------------|------|
 | GET    | `/courses`                         | List/search courses            | No   |
-| GET    | `/courses/:code`                   | Get course details + reviews   | No   |
+| GET    | `/courses/:code`                   | Course details + review averages | No |
+
+`GET /courses` filters: `department_id`, `program_id`, `year`, `semester`,
+`required=true|false`, and `q` (matches code, English or Chinese name).
 
 ### Academic Progress (Enrollment & Completion)
 
 | Method | Endpoint                           | Description                        | Auth |
 |--------|------------------------------------|------------------------------------|------|
-| GET    | `/enrollments`                     | List my program enrollments        | Yes  |
+| GET    | `/enrollments`                     | List my enrollments (with progress) | Yes  |
 | POST   | `/enrollments`                     | Enroll in a program                | Yes  |
 | DELETE | `/enrollments/:id`                 | Drop a program enrollment          | Yes  |
 | GET    | `/enrollments/:id/progress`        | Get progress for one enrollment    | Yes  |
@@ -202,7 +207,7 @@ Base URL: `http://localhost:8080/api/v1`
 | Method | Endpoint                           | Description                    | Auth    |
 |--------|------------------------------------|--------------------------------|---------|
 | GET    | `/categories`                      | List board categories          | No      |
-| GET    | `/posts`                           | List posts (filter by category)| No      |
+| GET    | `/posts`                           | List posts (filter, search, sort, page) | No |
 | GET    | `/posts/:id`                       | Get post with comments         | No      |
 | POST   | `/posts`                           | Create a post                  | Yes     |
 | PUT    | `/posts/:id`                       | Edit own post                  | Yes     |
@@ -229,21 +234,38 @@ Base URL: `http://localhost:8080/api/v1`
 
 | Method | Endpoint                           | Description                    | Auth |
 |--------|------------------------------------|--------------------------------|------|
+| GET    | `/votes?target_type=&target_id=`   | Vote counts + my vote          | No   |
 | POST   | `/votes`                           | Upvote or downvote             | Yes  |
 | DELETE | `/votes/:id`                       | Remove own vote                | Yes  |
+
+`POST /votes` returns **201** for a new vote, **200** when it flips an existing
+vote, and **409** when repeating the same vote.
 
 ### Reports
 
 | Method | Endpoint                           | Description                    | Auth |
 |--------|------------------------------------|--------------------------------|------|
-| POST   | `/reports`                         | Report a post or comment       | Yes  |
+| POST   | `/reports`                         | Report a post, comment, or review | Yes |
+| GET    | `/reports`                         | List my own reports            | Yes  |
+
+---
+
+### Response conventions
+
+- Errors are always `{"error": "message"}` with a meaningful status
+  (400 validation, 401 auth, 404 missing/not yours, 409 duplicate).
+- Lists return `[]`, never `null`. `GET /posts` returns
+  `{"posts": [...], "page", "limit", "has_more"}`; `GET /courses/:code/reviews`
+  returns `{"summary": {review_count, avg_rating, ...}, "reviews": [...]}`.
+- Progress is measured against the program's `required_credits`; programs with
+  no fixed requirement (seeded as 0) use the sum of their course credits.
 
 ---
 
 ## Project Structure
 
 ```
-NDHU Course System/
+ndhu-course-system/
 ├── README.md                     ← You are here
 ├── backend/
 │   ├── cmd/
@@ -255,9 +277,7 @@ NDHU Course System/
 │   │   ├── handler/              ← HTTP handlers (one per domain)
 │   │   ├── middleware/           ← Auth JWT, CORS, rate limit, logging
 │   │   ├── model/                ← Go structs matching DB tables
-│   │   ├── router/               ← chi route registration
-│   │   └── service/              ← Business logic layer
-│   ├── migrations/               ← SQL migration files (up/down)
+│   │   └── router/               ← chi route registration + API integration tests
 │   ├── go.mod
 │   ├── go.sum
 │   └── Makefile
@@ -266,13 +286,14 @@ NDHU Course System/
 │   ├── src/
 │   │   ├── components/           ← Reusable UI components
 │   │   ├── pages/                ← Page-level components
-│   │   ├── styles/               ← Tailwind config + globals
-│   │   ├── utils/                ← API client, auth helpers
-│   │   └── i18n/                 ← EN + ZH translation files
+│   │   ├── styles/               ← Tailwind theme + shared classes
+│   │   ├── utils/                ← API client, auth context, data hook
+│   │   ├── i18n/                 ← EN + ZH translation files
+│   │   └── test/                 ← Vitest unit tests
 │   ├── package.json
 │   └── vite.config.js
 ├── data/
-│   ├── ndhu_curricula.json       ← Raw curriculum data (147 courses)
+│   ├── ndhu_curricula.json       ← Raw curriculum data (152 courses)
 │   └── seed.sql                  ← SQL seed for departments, programs, courses
 ├── docs/
 │   ├── er_design.md              ← ER diagram documentation
@@ -283,12 +304,9 @@ NDHU Course System/
 │   ├── Dockerfile.frontend
 │   └── nginx.conf                ← Frontend reverse proxy config
 ├── docker-compose.yml
-├── scripts/
-│   ├── seed.sh                   ← Load schema + seed data
-│   └── backup.sh                 ← Database backup utility
-└── test/
-    ├── api/                      ← API integration tests
-    └── testdata/                 ← Test fixtures
+└── scripts/
+    ├── seed.sh                   ← Load schema + seed data (manual setup)
+    └── backup.sh                 ← Database backup utility
 ```
 
 ---
@@ -298,7 +316,7 @@ NDHU Course System/
 ### Prerequisites
 
 - **Go 1.22+** — [go.dev/dl](https://go.dev/dl/)
-- **Node.js 20+** — [nodejs.org](https://nodejs.org/)
+- **Node.js 22.12+** — [nodejs.org](https://nodejs.org/)
 - **PostgreSQL 16** — or just use Docker (recommended)
 - **Docker + Docker Compose** — [docs.docker.com](https://docs.docker.com/get-docker/)
 
@@ -309,7 +327,7 @@ The professor (or anyone) can get the whole system running in one command:
 ```bash
 # Clone the project
 git clone <repo-url>
-cd "NDHU Course System"
+cd ndhu-course-system
 
 # Start everything — database, backend, frontend
 docker compose up --build
@@ -325,30 +343,29 @@ This will:
 ### Manual Setup (Development)
 
 ```bash
-# 1. Start PostgreSQL (if not using Docker)
-createdb ndhu_student_hub
-
-# 2. Load schema and seed data
-psql -d ndhu_student_hub -f docs/schema.sql
-psql -d ndhu_student_hub -f data/seed.sql
+# 1–2. Create the database and load schema + seed data
+scripts/seed.sh          # uses DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME
 
 # 3. Start the Go backend
 cd backend
 cp .env.example .env     # Edit with your DB credentials
 go mod download
-go run cmd/server/main.go
+make run                 # or: go run ./cmd/server
 # Backend now running on http://localhost:8080
 
 # 4. Start the React frontend
 cd ../frontend
 npm install
 npm run dev
-# Frontend now running on http://localhost:5173
+# Frontend now running on http://localhost:5173 — it proxies /api to :8080,
+# so the auth cookie works exactly as it does behind nginx
 ```
 
 ### Environment Variables
 
-Create `backend/.env`:
+For manual setup, create `backend/.env` (`cp backend/.env.example backend/.env`).
+For Docker, put overrides in a root `.env` (see [`.env.example`](.env.example)).
+With `ENV=production` the backend refuses to start on the default `JWT_SECRET`.
 
 ```env
 # Server
@@ -375,75 +392,22 @@ FRONTEND_URL=http://localhost:5173
 
 ## Docker Deployment
 
-### docker-compose.yml
+See [`docker-compose.yml`](docker-compose.yml). Three services:
 
-```yaml
-version: "3.9"
+| Service    | Image / build                         | Port (host)     |
+|------------|---------------------------------------|-----------------|
+| `db`       | `postgres:16-alpine`                  | not published   |
+| `backend`  | `docker/Dockerfile.backend` (Go 1.22) | `8080`          |
+| `frontend` | `docker/Dockerfile.frontend` (Node 24 build → nginx) | `5173` |
 
-services:
-  db:
-    image: postgres:16-alpine
-    container_name: ndhu-db
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: ndhu_student_hub
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-    ports:
-      - "5432:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./docs/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
-      - ./data/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
-  backend:
-    build:
-      context: ./backend
-      dockerfile: ../docker/Dockerfile.backend
-    container_name: ndhu-backend
-    restart: unless-stopped
-    ports:
-      - "8080:8080"
-    environment:
-      PORT: "8080"
-      ENV: production
-      DB_HOST: db
-      DB_PORT: "5432"
-      DB_USER: postgres
-      DB_PASSWORD: postgres
-      DB_NAME: ndhu_student_hub
-      DB_SSLMODE: disable
-      JWT_SECRET: change-me-in-production
-      JWT_EXPIRY: 24h
-      FRONTEND_URL: http://localhost:5173
-    depends_on:
-      db:
-        condition: service_healthy
-
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: ../docker/Dockerfile.frontend
-    container_name: ndhu-frontend
-    restart: unless-stopped
-    ports:
-      - "5173:80"
-    depends_on:
-      - backend
-
-volumes:
-  pgdata:
-```
+nginx serves the SPA and proxies `/api/` to the backend, so the browser only
+ever talks to one origin.
 
 ### Key Docker Details
 
 - **Database auto-seeds**: PostgreSQL's `docker-entrypoint-initdb.d/` runs `.sql` files alphabetically on first start. Schema goes first (`01-`), seed data second (`02-`).
-- **Health check**: Backend waits for PostgreSQL to be ready before starting.
+- **Health checks**: the backend waits for PostgreSQL, and nginx waits for a healthy backend (`/health`).
+- **Reseeding**: init scripts only run on an empty volume — `docker compose down -v` to start fresh.
 - **Persistent volume**: `pgdata` keeps database across container restarts.
 - **Single command**: `docker compose up --build` → full running system.
 
@@ -461,7 +425,7 @@ sudo usermod -aG docker $USER
 
 # 2. Clone and start
 git clone <repo-url>
-cd "NDHU Course System"
+cd ndhu-course-system
 docker compose up -d --build
 
 # 3. Access from other devices on the same network
@@ -472,7 +436,9 @@ docker compose up -d --build
 ### Production Tips for Pi
 
 - Use `restart: unless-stopped` (already configured) so containers survive reboots
-- Set proper `JWT_SECRET` in an `.env` file, not inline
+- `cp .env.example .env` and set `ENV=production`, a random `JWT_SECRET`
+  (`openssl rand -hex 32`), a `DB_PASSWORD`, and `FRONTEND_URL=http://<pi-ip>:5173`
+  (set `DB_PASSWORD` before the first start — Postgres only reads it when the volume is created)
 - PostgreSQL on Pi: consider reducing `shared_buffers` to `64MB` for 2GB Pi models
 - Use `docker compose logs -f` to monitor
 
@@ -480,61 +446,70 @@ docker compose up -d --build
 
 ## Testing
 
-### Backend Tests
+### Backend
 
 ```bash
 cd backend
-go test ./... -v
+make test         # go test ./... — unit tests + end-to-end API tests
+make test-short   # unit tests only, no database
 ```
 
-### API Integration Tests
+The API tests in [`backend/internal/router/api_test.go`](backend/internal/router/api_test.go)
+start a throwaway **PostgreSQL 16** via
+[embedded-postgres](https://github.com/fergusstrange/embedded-postgres)
+(binaries are downloaded once and cached — no Docker needed), load
+`docs/schema.sql` + `data/seed.sql`, and drive the real router over HTTP with a
+cookie jar. Set `TEST_DATABASE_URL` to use an existing empty database instead.
+They cover every item in the checklist below.
+
+### Frontend
 
 ```bash
-# With the system running:
-cd test/api
-# Run test scripts against localhost:8080
+cd frontend
+npm test          # Vitest: comment tree, localization, API client
 ```
 
 ### Test Cases Checklist
 
 **Authentication:**
-- [ ] Register with valid NDHU email → success
-- [ ] Register with non-NDHU email → 400 error
-- [ ] Register duplicate email → 409 conflict
-- [ ] Login with correct credentials → JWT returned
-- [ ] Login with wrong password → 401 error
-- [ ] Access protected route without JWT → 401 error
+- [x] Register with valid NDHU email → success
+- [x] Register with non-NDHU email → 400 error
+- [x] Register duplicate email → 409 conflict
+- [x] Login with correct credentials → JWT returned
+- [x] Login with wrong password → 401 error
+- [x] Access protected route without JWT → 401 error
 
 **Course Browser:**
-- [ ] List all departments → 3 departments returned
-- [ ] List programs for CSIE → 5 programs
-- [ ] List courses for CSIE_FUND → 9 courses with bilingual names
-- [ ] Get course details → includes credits, year, semester
+- [x] List all departments → 3 departments returned
+- [x] List programs for CSIE → 5 programs
+- [x] List courses for CSIE_FUND → 9 courses with bilingual names
+- [x] Get course details → includes credits, year, semester
 
 **Academic Progress:**
-- [ ] Enroll in a program → enrollment created
-- [ ] Duplicate enrollment in same program → 409 conflict
-- [ ] Mark courses as completed → completion records created
-- [ ] Get progress → correct credit count and percentage
-- [ ] Remove completion → progress recalculated
+- [x] Enroll in a program → enrollment created
+- [x] Duplicate enrollment in same program → 409 conflict
+- [x] Mark courses as completed → completion records created
+- [x] Get progress → correct credit count and percentage
+- [x] Remove completion → progress recalculated
 
 **Community Board:**
-- [ ] Create post with anonymity ON → author hidden in response
-- [ ] Create post with anonymity OFF → author shown
-- [ ] Add threaded reply → parent_comment_id set correctly
-- [ ] Upvote a post → vote count incremented
-- [ ] Vote twice on same post → 409 conflict
-- [ ] Soft-delete post → `is_deleted = true`, not removed from DB
+- [x] Create post with anonymity ON → author hidden in response
+- [x] Create post with anonymity OFF → author shown
+- [x] Add threaded reply → parent_comment_id set correctly
+- [x] Upvote a post → vote count incremented
+- [x] Vote twice on same post → 409 conflict
+- [x] Vote the other way → vote flipped
+- [x] Soft-delete post → `is_deleted = true`, not removed from DB
 
 **Course Reviews:**
-- [ ] Write a review → ratings stored (1-5 each)
-- [ ] Write second review for same course → 409 conflict
-- [ ] List reviews → average ratings computed
+- [x] Write a review → ratings stored (1-5 each)
+- [x] Write second review for same course → 409 conflict
+- [x] List reviews → average ratings computed
 
 **Bilingual:**
-- [ ] Set language to ZH → all responses include Chinese names
-- [ ] Set language to EN → all responses include English names
-- [ ] Category names bilingual in listing
+- [x] All catalog and category responses carry both `name_en` and `name_zh`; the UI picks one
+- [x] Set language preference to ZH / reject unsupported languages
+- [x] Course search matches Chinese names (`?q=資料結構`)
 
 ---
 
@@ -542,11 +517,11 @@ cd test/api
 
 Per the [Term Project Guide](docs/15TermProjectGuide.pdf):
 
-- [ ] **Source code**: Backend (Go) + Frontend (React) in this repo
-- [ ] **Data files**: `data/ndhu_curricula.json`, `data/seed.sql`
-- [ ] **Resources**: `docs/schema.sql` (DDL), Docker configs
-- [ ] **Test cases**: `test/` directory with API tests
-- [ ] **README**: This file — setup, architecture, API docs
+- [x] **Source code**: Backend (Go) + Frontend (React) in this repo
+- [x] **Data files**: `data/ndhu_curricula.json`, `data/seed.sql`
+- [x] **Resources**: `docs/schema.sql` (DDL), Docker configs
+- [x] **Test cases**: `backend/internal/router/api_test.go`, `frontend/src/test/`
+- [x] **README**: This file — setup, architecture, API docs
 - [ ] **Final Report (PDF)**: Requirement analysis → ER → Schema → Normalization → App design → Testing → Deployment
 - [ ] **Demo Video (≤ 10 min)**: Walkthrough of all features
 - [ ] **Docker one-command setup**: `docker compose up --build`
@@ -558,11 +533,11 @@ Per the [Term Project Guide](docs/15TermProjectGuide.pdf):
 | Phase                     | Tasks                                             | Status     |
 |---------------------------|---------------------------------------------------|------------|
 | 1. Design                 | ER diagram, schema, normalization, API design      | ✅ Done    |
-| 2. Data Collection        | NDHU curricula for 3 departments (147 courses)     | ✅ Done    |
-| 3. Backend Implementation | Go API, authentication, all CRUD endpoints         | 🔲 Next   |
-| 4. Frontend Implementation| React SPA, i18n, all pages                         | 🔲 Pending |
-| 5. Docker & Deployment    | Compose file, Dockerfiles, Pi setup                | 🔲 Pending |
-| 6. Testing                | API tests, edge cases, bilingual verification      | 🔲 Pending |
+| 2. Data Collection        | NDHU curricula for 3 departments (152 courses)     | ✅ Done    |
+| 3. Backend Implementation | Go API, authentication, all CRUD endpoints         | ✅ Done    |
+| 4. Frontend Implementation| React SPA, i18n, all pages                         | ✅ Done    |
+| 5. Docker & Deployment    | Compose file, Dockerfiles, Pi setup                | 🟡 Configured, not yet run on Docker/Pi |
+| 6. Testing                | API tests, edge cases, bilingual verification      | ✅ Done    |
 | 7. Report & Demo          | PDF report, ≤10 min demo video                     | 🔲 Pending |
 
 ---
