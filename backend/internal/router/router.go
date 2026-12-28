@@ -58,6 +58,7 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 
 	// ---- Instantiate handlers ----
 	authHandler := &handler.AuthHandler{DB: db, JWTSecret: cfg.JWTSecret, JWTExpiry: cfg.JWTExpiry}
+	userHandler := &handler.UserHandler{DB: db}
 	deptHandler := &handler.DepartmentHandler{DB: db}
 	postHandler := &handler.PostHandler{DB: db}
 	reviewHandler := &handler.ReviewHandler{DB: db}
@@ -84,6 +85,14 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 
 		// Auth — get current user (needs JWT)
 		r.With(authMW).Get("/auth/me", authHandler.Me)
+
+		// === User profile (auth required) ===
+		r.Group(func(r chi.Router) {
+			r.Use(authMW)
+			r.Put("/users/me", userHandler.UpdateMe)
+			r.Put("/users/me/language", userHandler.UpdateLanguage)
+			r.Delete("/users/me", userHandler.DeactivateMe)
+		})
 
 		// === Departments / Programs / Courses (public) ===
 		r.Get("/departments", deptHandler.ListDepartments)
