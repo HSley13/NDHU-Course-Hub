@@ -107,7 +107,8 @@
     "notTracked": "未追蹤",
     "discussions": "課程相關討論",
     "noDiscussions": "目前沒有與此課程相關的文章。",
-    "startDiscussion": "發起討論"
+    "startDiscussion": "發起討論",
+    "sameAs": "同課程另列為"
   },
   "progress": {
     "title": "我的修課進度",
@@ -129,7 +130,8 @@
       "completed": "已修畢",
       "in_progress": "修課中",
       "planned": "預計修習"
-    }
+    },
+    "viaEquivalent": "已透過 {{code}} 認列"
   },
   "board": {
     "title": "交流版",

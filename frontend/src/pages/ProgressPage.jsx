@@ -5,6 +5,7 @@ import { api } from '../utils/api'
 import { useAsync } from '../utils/useAsync'
 import { useAuth } from '../utils/AuthContext'
 import { localized } from '../i18n'
+import { effectiveStatus } from '../utils/progress'
 import { Empty, ErrorBox, Loading, LoginPrompt, PageTitle } from '../components/ui'
 
 const STATUSES = ['completed', 'in_progress', 'planned']
@@ -204,16 +205,23 @@ function CourseChecklist({ programId, byCode, onChange }) {
       <ul className="divide-y divide-slate-100">
         {courses.data?.map((c) => {
           const status = byCode[c.course_code]?.status || ''
+          // Color by the status that counts (may come from an equivalent course)
+          const effective = effectiveStatus(c, byCode)
           return (
             <li key={c.course_code} className="flex items-center gap-3 py-2">
               <span className="w-24 shrink-0 font-mono text-xs text-slate-500">{c.course_code}</span>
               <Link to={`/courses/${c.course_code}`} className="min-w-0 flex-1 truncate text-sm hover:text-accent">
                 {localized(c, 'name')}
               </Link>
+              {effective.viaCode && (
+                <Link to={`/courses/${effective.viaCode}`} className="chip bg-brand-50 text-accent-strong">
+                  {t('progress.viaEquivalent', { code: effective.viaCode })}
+                </Link>
+              )}
               <span className="hidden text-xs text-slate-500 sm:block">{t('common.credits', { count: c.credits })}</span>
               <select
                 aria-label={`${c.course_code} ${t('courses.myStatus')}`}
-                className={`rounded-lg border px-2 py-1 text-xs font-medium ${statusStyle[status] || 'border-slate-200 bg-surface text-slate-500'}`}
+                className={`rounded-lg border px-2 py-1 text-xs font-medium ${statusStyle[effective.status] || 'border-slate-200 bg-surface text-slate-500'}`}
                 value={status}
                 disabled={busyCode === c.course_code}
                 onChange={(e) => setStatus(c, e.target.value)}

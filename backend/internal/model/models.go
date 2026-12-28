@@ -78,6 +78,9 @@ type Course struct {
 	TypicalYear     *int   `json:"typical_year"`
 	TypicalSemester *int   `json:"typical_semester"`
 	RequiredInTrack bool   `json:"required_in_track"`
+	// Codes of the same course listed in other programs of the department
+	// (from the course_equivalence view); completing either counts for both.
+	EquivalentCodes []string `json:"equivalent_codes"`
 }
 
 // =====================

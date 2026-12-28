@@ -310,4 +310,8 @@ None of these non-key attributes depend on each other — `grade` doesn't determ
 | user_enrollment ★ | ✓   | ✓   | ✓   | ✓    | 2 candidate keys |
 | course_completion ★| ✓   | ✓   | ✓   | ✓    | 2 candidate keys, derived fields NOT stored |
 
+### View: course_equivalence
+
+`course_equivalence(course_id, equivalent_course_id)` pairs courses with the same English name in the same department. It is a **view**, not a table: the pairs are fully determined by `course.name_en` and `program.department_id`, so storing them would duplicate that information and create an update anomaly (renaming a course would require fixing the pairs by hand). Views add no stored attributes, so they do not affect the normal-form analysis.
+
 **All 12 tables satisfy BCNF.** The only intentional denormalization is the college columns in the department table, which avoids an unnecessary join for a stable 1:1 mapping.

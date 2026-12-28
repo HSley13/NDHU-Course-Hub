@@ -289,6 +289,26 @@ CREATE INDEX idx_completion_user ON course_completion(user_id, status);
 CREATE INDEX idx_completion_course ON course_completion(course_id);
 
 -- =============================================================
+-- VIEWS
+-- =============================================================
+
+-- Course equivalence: the same real course is sometimes listed in two
+-- programs under different codes (e.g. BM "Statistics II" is BM_E111 in the
+-- Strategy & Marketing track and BM_E201 in Supply Chain). Courses in the
+-- same department with the same English name are treated as one course, so
+-- completing either satisfies both. Every course is equivalent to itself.
+--
+-- A view (not a table) because equivalence is fully derived from course and
+-- program: nothing to keep in sync when the catalog changes.
+CREATE VIEW course_equivalence AS
+SELECT c.course_id, e.course_id AS equivalent_course_id
+FROM course c
+JOIN program p  ON p.program_id = c.program_id
+JOIN program ep ON ep.department_id = p.department_id
+JOIN course e   ON e.program_id = ep.program_id
+               AND lower(e.name_en) = lower(c.name_en);
+
+-- =============================================================
 -- SEED DATA: Categories
 -- =============================================================
 INSERT INTO category (name_en, name_zh, description_en, description_zh, icon)

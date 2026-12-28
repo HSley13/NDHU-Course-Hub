@@ -439,3 +439,49 @@ func TestCourseReviews(t *testing.T) {
 	}
 	b.expect(http.StatusNotFound, "DELETE", fmt.Sprintf("/reviews/%d", int(created["review_id"].(float64))), nil, nil)
 }
+
+// ---- Course equivalence ----
+
+// Completing BM_E111 ("Statistics II", Strategy & Marketing track) must also
+// count for BM_E201 ("Statistics II", Supply Chain track).
+func TestEquivalentCoursesCountInEveryProgram(t *testing.T) {
+	c, _ := registered(t)
+
+	var sm, scd map[string]interface{}
+	c.expect(http.StatusCreated, "POST", "/enrollments", map[string]string{"program_id": "BM_TRACK_SM"}, &sm)
+	c.expect(http.StatusCreated, "POST", "/enrollments", map[string]string{"program_id": "BM_TRACK_SCD"}, &scd)
+	c.expect(http.StatusCreated, "POST", "/completions",
+		map[string]string{"course_code": "BM_E111", "status": "completed"}, nil)
+	c.expect(http.StatusCreated, "POST", "/completions",
+		map[string]string{"course_code": "BM_E112", "status": "planned"}, nil)
+	// An in-progress record on the equivalent must not downgrade "completed"
+	c.expect(http.StatusCreated, "POST", "/completions",
+		map[string]string{"course_code": "BM_E201", "status": "in_progress"}, nil)
+
+	for _, e := range []map[string]interface{}{sm, scd} {
+		var p map[string]interface{}
+		c.expect(http.StatusOK, "GET", fmt.Sprintf("/enrollments/%d/progress", int(e["enrollment_id"].(float64))), nil, &p)
+		if p["earned_credits"].(float64) != 3 || p["completed_courses"].(float64) != 1 ||
+			p["in_progress_courses"].(float64) != 0 || p["planned_courses"].(float64) != 1 {
+			t.Errorf("%s progress = %v", e["program_id"], p)
+		}
+	}
+
+	var course map[string]interface{}
+	c.expect(http.StatusOK, "GET", "/courses/BM_E111", nil, &course)
+	if codes, _ := course["equivalent_codes"].([]interface{}); len(codes) != 1 || codes[0] != "BM_E201" {
+		t.Errorf("BM_E111 equivalent_codes = %v, want [BM_E201]", course["equivalent_codes"])
+	}
+	var plain map[string]interface{}
+	c.expect(http.StatusOK, "GET", "/courses/CSIE_202", nil, &plain)
+	if codes, ok := plain["equivalent_codes"].([]interface{}); !ok || len(codes) != 0 {
+		t.Errorf("CSIE_202 equivalent_codes = %v, want []", plain["equivalent_codes"])
+	}
+
+	// Equivalence stays within a department: same-name courses elsewhere don't count
+	var n int
+	if err := testPool.QueryRow(context.Background(),
+		`SELECT COUNT(*) FROM course_equivalence WHERE course_id <> equivalent_course_id`).Scan(&n); err != nil || n != 26 {
+		t.Errorf("non-trivial equivalence pairs = %d (err %v), want 26 (13 pairs, both directions)", n, err)
+	}
+}
