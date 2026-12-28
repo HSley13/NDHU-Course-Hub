@@ -21,6 +21,7 @@ import (
 
 	"github.com/HSley13/ndhu-student-hub/internal/middleware"
 	"github.com/HSley13/ndhu-student-hub/internal/model"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -57,10 +58,26 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validation: password strength (at least 8 characters)
-	if len(req.Password) < 8 {
-		respondError(w, http.StatusBadRequest, "password must be at least 8 characters")
+	// Validation: password strength. bcrypt only uses the first 72 bytes,
+	// so longer passwords would be silently truncated — reject them instead.
+	if len(req.Password) < 8 || len(req.Password) > 72 {
+		respondError(w, http.StatusBadRequest, "password must be 8 to 72 characters")
 		return
+	}
+
+	if len(req.Username) > 50 {
+		respondError(w, http.StatusBadRequest, "username must be at most 50 characters")
+		return
+	}
+	if req.YearOfStudy != nil && (*req.YearOfStudy < 1 || *req.YearOfStudy > 6) {
+		respondError(w, http.StatusBadRequest, "year_of_study must be between 1 and 6")
+		return
+	}
+
+	// display_name is NOT NULL in the schema; default it to the username
+	displayName := strings.TrimSpace(req.DisplayName)
+	if displayName == "" {
+		displayName = req.Username
 	}
 
 	// Hash password with bcrypt (cost 12 — good balance of speed vs security)
@@ -72,25 +89,31 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Insert into database — parameterized query prevents SQL injection
-	var user model.User
-	err = h.DB.QueryRow(
+	user, err := scanUser(h.DB.QueryRow(
 		r.Context(),
-		`INSERT INTO "user" (email, username, password_hash, display_name)
-		 VALUES ($1, $2, $3, $4)
-		 RETURNING user_id, email, username, display_name, preferred_language, created_at, is_active`,
-		strings.ToLower(req.Email), req.Username, string(hash), req.DisplayName,
-	).Scan(
-		&user.UserID, &user.Email, &user.Username,
-		&user.DisplayName, &user.PreferredLanguage, &user.CreatedAt, &user.IsActive,
-	)
+		`INSERT INTO "user" (email, username, password_hash, display_name, department_id, year_of_study)
+		 VALUES ($1, $2, $3, $4, $5, $6)
+		 RETURNING `+userColumns,
+		strings.ToLower(req.Email), req.Username, string(hash), displayName,
+		req.DepartmentID, req.YearOfStudy,
+	))
 	if err != nil {
 		// Check for unique constraint violation (duplicate email or username)
 		if isUniqueViolation(err) {
 			respondError(w, http.StatusConflict, "email or username already taken")
 			return
 		}
+		if isForeignKeyViolation(err) {
+			respondError(w, http.StatusBadRequest, "unknown department_id")
+			return
+		}
 		log.Printf("ERROR creating user: %v", err)
 		respondError(w, http.StatusInternalServerError, "failed to create account")
+		return
+	}
+
+	// Log the new user in right away so signup flows straight into the app
+	if !h.issueToken(w, user.UserID) {
 		return
 	}
 
@@ -111,18 +134,14 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Look up user by email
-	var user model.User
-	err := h.DB.QueryRow(
+	var passwordHash string
+	user, err := scanUser(h.DB.QueryRow(
 		r.Context(),
-		`SELECT user_id, email, username, password_hash, display_name,
-		        preferred_language, created_at, is_active
+		`SELECT `+userColumns+`, password_hash
 		 FROM "user"
 		 WHERE email = $1 AND is_active = true`,
 		strings.ToLower(req.Email),
-	).Scan(
-		&user.UserID, &user.Email, &user.Username, &user.PasswordHash,
-		&user.DisplayName, &user.PreferredLanguage, &user.CreatedAt, &user.IsActive,
-	)
+	), &passwordHash)
 	if err != nil {
 		// Don't reveal whether the email exists or the password is wrong
 		respondError(w, http.StatusUnauthorized, "invalid email or password")
@@ -130,20 +149,15 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Compare password against bcrypt hash
-	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
+	if err := bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(req.Password)); err != nil {
 		respondError(w, http.StatusUnauthorized, "invalid email or password")
 		return
 	}
 
 	// Generate JWT and set cookie
-	token, err := middleware.GenerateToken(user.UserID, h.JWTSecret, h.JWTExpiry)
-	if err != nil {
-		log.Printf("ERROR generating token: %v", err)
-		respondError(w, http.StatusInternalServerError, "internal error")
+	if !h.issueToken(w, user.UserID) {
 		return
 	}
-
-	middleware.SetTokenCookie(w, token, h.JWTExpiry)
 	respondJSON(w, http.StatusOK, user)
 }
 
@@ -159,23 +173,45 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r.Context())
 
-	var user model.User
-	err := h.DB.QueryRow(
+	user, err := scanUser(h.DB.QueryRow(
 		r.Context(),
-		`SELECT user_id, email, username, display_name, department_id,
-		        year_of_study, preferred_language, created_at, is_active
-		 FROM "user"
-		 WHERE user_id = $1`,
+		`SELECT `+userColumns+` FROM "user" WHERE user_id = $1 AND is_active = true`,
 		userID,
-	).Scan(
-		&user.UserID, &user.Email, &user.Username, &user.DisplayName,
-		&user.DepartmentID, &user.YearOfStudy, &user.PreferredLanguage,
-		&user.CreatedAt, &user.IsActive,
-	)
+	))
 	if err != nil {
 		respondError(w, http.StatusNotFound, "user not found")
 		return
 	}
 
 	respondJSON(w, http.StatusOK, user)
+}
+
+// issueToken generates a JWT for userID and sets it as an HTTP-only cookie.
+// Returns false (after writing a 500) if signing fails.
+func (h *AuthHandler) issueToken(w http.ResponseWriter, userID int) bool {
+	token, err := middleware.GenerateToken(userID, h.JWTSecret, h.JWTExpiry)
+	if err != nil {
+		log.Printf("ERROR generating token: %v", err)
+		respondError(w, http.StatusInternalServerError, "internal error")
+		return false
+	}
+	middleware.SetTokenCookie(w, token, h.JWTExpiry)
+	return true
+}
+
+// userColumns is the column list matching scanUser, shared by every
+// query that returns a user so the two never drift apart.
+const userColumns = `user_id, email, username, display_name, department_id,
+	year_of_study, preferred_language, created_at, is_active`
+
+// scanUser scans a row selected with userColumns. Extra destinations
+// (e.g. password_hash for login) are scanned after the standard columns.
+func scanUser(row pgx.Row, extra ...interface{}) (model.User, error) {
+	var u model.User
+	dest := append([]interface{}{
+		&u.UserID, &u.Email, &u.Username, &u.DisplayName, &u.DepartmentID,
+		&u.YearOfStudy, &u.PreferredLanguage, &u.CreatedAt, &u.IsActive,
+	}, extra...)
+	err := row.Scan(dest...)
+	return u, err
 }
