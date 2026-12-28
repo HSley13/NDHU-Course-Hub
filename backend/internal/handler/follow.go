@@ -8,7 +8,9 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/HSley13/ndhu-student-hub/internal/middleware"
 	"github.com/go-chi/chi/v5"
@@ -103,4 +105,78 @@ func (h *FollowHandler) ListFollows(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respondJSON(w, http.StatusOK, courses)
+}
+
+// FeedItem is one entry in the personal feed: a new post or review on a
+// followed course.
+type FeedItem struct {
+	Kind         string    `json:"kind"` // "post" or "review"
+	ID           int       `json:"id"`   // post_id or review_id
+	CourseCode   string    `json:"course_code"`
+	CourseNameEN string    `json:"course_name_en"`
+	CourseNameZH string    `json:"course_name_zh"`
+	Title        string    `json:"title"`  // post title, or the review text excerpt
+	Rating       *int      `json:"rating"` // reviews only
+	Author       *string   `json:"author"` // display name; null when anonymous
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+// GetFeed returns recent posts and reviews on the courses the user follows,
+// newest first, excluding the user's own content.
+// GET /api/v1/feed?limit=30
+//
+// One UNION ALL over the two kinds of activity, so ordering and the limit
+// apply across both.
+func (h *FollowHandler) GetFeed(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r.Context())
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	if limit < 1 || limit > 100 {
+		limit = 30
+	}
+
+	rows, err := h.DB.Query(r.Context(),
+		`WITH followed AS (SELECT course_id FROM course_follow WHERE user_id = $1)
+		 SELECT kind, id, course_code, name_en, name_zh, title, rating, author, created_at
+		 FROM (
+		     SELECT 'post' AS kind, p.post_id AS id, c.course_code, c.name_en, c.name_zh,
+		            p.title::text AS title, NULL::int AS rating,
+		            CASE WHEN p.is_anonymous THEN NULL ELSE u.display_name END AS author,
+		            p.created_at
+		     FROM post p
+		     JOIN followed f ON f.course_id = p.course_id
+		     JOIN course c ON c.course_id = p.course_id
+		     JOIN "user" u ON u.user_id = p.user_id
+		     WHERE p.is_deleted = false AND p.user_id <> $1
+		   UNION ALL
+		     SELECT 'review', rv.review_id, c.course_code, c.name_en, c.name_zh,
+		            COALESCE(left(rv.body, 140), ''), rv.rating,
+		            CASE WHEN rv.is_anonymous THEN NULL ELSE u.display_name END,
+		            rv.created_at
+		     FROM course_review rv
+		     JOIN followed f ON f.course_id = rv.course_id
+		     JOIN course c ON c.course_id = rv.course_id
+		     JOIN "user" u ON u.user_id = rv.user_id
+		     WHERE rv.user_id <> $1
+		 ) activity
+		 ORDER BY created_at DESC
+		 LIMIT $2`,
+		userID, limit)
+	if err != nil {
+		log.Printf("ERROR building feed: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to fetch feed")
+		return
+	}
+	defer rows.Close()
+
+	items := []FeedItem{}
+	for rows.Next() {
+		var it FeedItem
+		if err := rows.Scan(&it.Kind, &it.ID, &it.CourseCode, &it.CourseNameEN, &it.CourseNameZH,
+			&it.Title, &it.Rating, &it.Author, &it.CreatedAt); err != nil {
+			log.Printf("ERROR scanning feed item: %v", err)
+			continue
+		}
+		items = append(items, it)
+	}
+	respondJSON(w, http.StatusOK, items)
 }

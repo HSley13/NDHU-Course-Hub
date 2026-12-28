@@ -180,6 +180,7 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 			r.Get("/follows", followHandler.ListFollows)
 			r.Put("/courses/{code}/follow", followHandler.FollowCourse)
 			r.Delete("/courses/{code}/follow", followHandler.UnfollowCourse)
+			r.Get("/feed", followHandler.GetFeed)
 		})
 	})
 
