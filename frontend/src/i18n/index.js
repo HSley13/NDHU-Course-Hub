@@ -36,6 +36,9 @@ i18n.on('languageChanged', setHtmlLang)
 /** Current UI language, normalized to "en" | "zh". */
 export const currentLang = () => (i18n.resolvedLanguage === 'zh' ? 'zh' : 'en')
 
+/** The language not currently shown — used to display bilingual subtitles. */
+export const otherLang = () => (currentLang() === 'zh' ? 'en' : 'zh')
+
 /**
  * Picks the localized field from bilingual API data, e.g.
  * localized(course, 'name') → course.name_zh when the UI is in Chinese.
