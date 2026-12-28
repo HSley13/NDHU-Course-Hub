@@ -99,7 +99,9 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 		r.Get("/departments/{id}", deptHandler.GetDepartment)
 		r.Get("/departments/{id}/programs", deptHandler.ListPrograms)
 		r.Get("/programs/{id}", deptHandler.GetProgram)
+		r.Get("/programs/{id}/courses", deptHandler.ListProgramCourses)
 		r.Get("/courses", deptHandler.ListCourses)
+		r.Get("/courses/{code}", deptHandler.GetCourse)
 
 		// === Community Board Categories (public) ===
 		r.Get("/categories", postHandler.ListCategories)
