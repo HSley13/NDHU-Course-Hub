@@ -1,0 +1,23 @@
+# Tooling artifacts (never commit)
+graphify-out/
+.claude/
+CLAUDE.md
+
+# Env / secrets
+.env
+*.env.local
+
+# Go
+backend/bin/
+backend/tmp/
+*.test
+coverage.out
+
+# Node
+node_modules/
+frontend/dist/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

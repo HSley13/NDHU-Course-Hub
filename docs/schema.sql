@@ -1,0 +1,311 @@
+-- =============================================================
+-- NDHU Student Hub — PostgreSQL Schema
+-- =============================================================
+-- This schema implements the ER design for the NDHU Student Hub,
+-- a bilingual campus community platform with course browsing,
+-- anonymous posting, voting, moderation, and academic progress
+-- tracking.
+-- =============================================================
+
+-- =====================
+-- 1. DEPARTMENT
+-- =====================
+-- Pre-loaded with curriculum data (CSIE, Finance, Business Management).
+-- department_id is a human-readable VARCHAR code, not a serial,
+-- because departments have stable abbreviations (e.g., 'CSIE').
+CREATE TABLE department (
+    department_id   VARCHAR(10)     PRIMARY KEY,
+    name_en         VARCHAR(200)    NOT NULL,
+    name_zh         VARCHAR(200)    NOT NULL,
+    college_en      VARCHAR(200)    NOT NULL,
+    college_zh      VARCHAR(200)    NOT NULL
+);
+
+-- =====================
+-- 2. PROGRAM
+-- =====================
+-- A program is a grouping of courses within a department.
+-- program_type distinguishes required core programs from elective tracks.
+-- Example: CSIE has "Fundamental Program" (required) and
+--          "Multimedia & Intelligent Computing" (elective_track).
+CREATE TYPE program_type_enum AS ENUM ('required', 'elective_track');
+
+CREATE TABLE program (
+    program_id      VARCHAR(20)         PRIMARY KEY,
+    department_id   VARCHAR(10)         NOT NULL REFERENCES department(department_id) ON DELETE CASCADE,
+    name_en         VARCHAR(200)        NOT NULL,
+    name_zh         VARCHAR(200)        NOT NULL,
+    required_credits INT               NOT NULL CHECK (required_credits >= 0),
+    program_type    program_type_enum   NOT NULL
+);
+
+-- =====================
+-- 3. COURSE
+-- =====================
+-- Each course belongs to exactly one program.
+-- course_code is a unique human-readable identifier (e.g., 'CS_301').
+-- typical_year and typical_semester indicate when students usually take it.
+-- required_in_track: whether this course is mandatory within its program.
+CREATE TABLE course (
+    course_id           SERIAL          PRIMARY KEY,
+    course_code         VARCHAR(20)     NOT NULL UNIQUE,
+    program_id          VARCHAR(20)     NOT NULL REFERENCES program(program_id) ON DELETE CASCADE,
+    name_en             VARCHAR(200)    NOT NULL,
+    name_zh             VARCHAR(200)    NOT NULL,
+    credits             INT             NOT NULL CHECK (credits > 0),
+    typical_year        INT             CHECK (typical_year BETWEEN 1 AND 6),
+    typical_semester    INT             CHECK (typical_semester BETWEEN 1 AND 2),
+    required_in_track   BOOLEAN         NOT NULL DEFAULT TRUE
+);
+
+-- =====================
+-- 4. USER
+-- =====================
+-- Only students with @gms.ndhu.edu.tw emails can register.
+-- preferred_language controls the UI language for this user.
+-- display_name is what shows on posts (when not anonymous).
+CREATE TYPE language_enum AS ENUM ('en', 'zh');
+
+CREATE TABLE "user" (
+    user_id             SERIAL          PRIMARY KEY,
+    email               VARCHAR(255)    NOT NULL UNIQUE
+                                        CHECK (email LIKE '%@gms.ndhu.edu.tw'),
+    username            VARCHAR(50)     NOT NULL UNIQUE,
+    password_hash       VARCHAR(255)    NOT NULL,
+    display_name        VARCHAR(100)    NOT NULL,
+    department_id       VARCHAR(10)     REFERENCES department(department_id) ON DELETE SET NULL,
+    year_of_study       INT             CHECK (year_of_study BETWEEN 1 AND 6),
+    preferred_language  language_enum   NOT NULL DEFAULT 'en',
+    created_at          TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    is_active           BOOLEAN         NOT NULL DEFAULT TRUE
+);
+
+-- =====================
+-- 5. CATEGORY
+-- =====================
+-- Community board categories: Campus Life, Hualien Tips, Q&A, Confessions, etc.
+-- Bilingual names and descriptions for the UI language toggle.
+-- icon: a string identifier (e.g., 'campus', 'food') for the frontend.
+CREATE TABLE category (
+    category_id     SERIAL          PRIMARY KEY,
+    name_en         VARCHAR(100)    NOT NULL,
+    name_zh         VARCHAR(100)    NOT NULL,
+    description_en  TEXT,
+    description_zh  TEXT,
+    icon            VARCHAR(50)
+);
+
+-- =====================
+-- 6. POST
+-- =====================
+-- A post belongs to a category and optionally to a course.
+-- is_anonymous: when TRUE, the author's identity is hidden from display
+--   but user_id is still stored for moderation purposes.
+-- is_deleted: soft delete — the row stays for FK integrity but is hidden.
+-- language: which language the post was written in.
+CREATE TABLE post (
+    post_id         SERIAL          PRIMARY KEY,
+    user_id         INT             NOT NULL REFERENCES "user"(user_id) ON DELETE CASCADE,
+    category_id     INT             NOT NULL REFERENCES category(category_id) ON DELETE RESTRICT,
+    course_id       INT             REFERENCES course(course_id) ON DELETE SET NULL,
+    title           VARCHAR(300)    NOT NULL,
+    body            TEXT            NOT NULL,
+    is_anonymous    BOOLEAN         NOT NULL DEFAULT FALSE,
+    language        language_enum   NOT NULL DEFAULT 'en',
+    created_at      TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    is_deleted      BOOLEAN         NOT NULL DEFAULT FALSE
+);
+
+-- =====================
+-- 7. COMMENT
+-- =====================
+-- Comments belong to a post. Threaded replies use the self-referencing FK
+-- parent_comment_id: NULL means top-level comment, non-NULL means reply.
+-- Same anonymity and soft-delete pattern as posts.
+CREATE TABLE comment (
+    comment_id          SERIAL      PRIMARY KEY,
+    post_id             INT         NOT NULL REFERENCES post(post_id) ON DELETE CASCADE,
+    user_id             INT         NOT NULL REFERENCES "user"(user_id) ON DELETE CASCADE,
+    parent_comment_id   INT         REFERENCES comment(comment_id) ON DELETE CASCADE,
+    body                TEXT        NOT NULL,
+    is_anonymous        BOOLEAN     NOT NULL DEFAULT FALSE,
+    created_at          TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    is_deleted          BOOLEAN     NOT NULL DEFAULT FALSE
+);
+
+-- =====================
+-- 8. VOTE
+-- =====================
+-- Polymorphic voting: target_type tells us whether target_id refers
+-- to a post_id or a comment_id. vote_value is +1 (upvote) or -1 (downvote).
+-- The UNIQUE constraint ensures one vote per user per target.
+CREATE TYPE vote_target_enum AS ENUM ('post', 'comment');
+
+CREATE TABLE vote (
+    vote_id         SERIAL              PRIMARY KEY,
+    user_id         INT                 NOT NULL REFERENCES "user"(user_id) ON DELETE CASCADE,
+    target_type     vote_target_enum    NOT NULL,
+    target_id       INT                 NOT NULL,
+    vote_value      INT                 NOT NULL CHECK (vote_value IN (-1, 1)),
+    created_at      TIMESTAMP           NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, target_type, target_id)
+);
+
+-- =====================
+-- 9. COURSE_REVIEW
+-- =====================
+-- Structured reviews with numeric ratings for overall, difficulty, workload.
+-- One review per student per course (enforced by UNIQUE constraint).
+CREATE TABLE course_review (
+    review_id       SERIAL      PRIMARY KEY,
+    course_id       INT         NOT NULL REFERENCES course(course_id) ON DELETE CASCADE,
+    user_id         INT         NOT NULL REFERENCES "user"(user_id) ON DELETE CASCADE,
+    rating          INT         NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    difficulty      INT         NOT NULL CHECK (difficulty BETWEEN 1 AND 5),
+    workload        INT         NOT NULL CHECK (workload BETWEEN 1 AND 5),
+    body            TEXT,
+    is_anonymous    BOOLEAN     NOT NULL DEFAULT FALSE,
+    semester_taken  VARCHAR(20),
+    grade_received  VARCHAR(5),
+    created_at      TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, course_id)
+);
+
+-- =====================
+-- 10. REPORT
+-- =====================
+-- Users can report posts, comments, or reviews for moderation.
+-- Polymorphic target pattern (same as Vote).
+CREATE TYPE report_target_enum AS ENUM ('post', 'comment', 'review');
+CREATE TYPE report_reason_enum AS ENUM (
+    'spam',
+    'harassment',
+    'inappropriate_content',
+    'misinformation',
+    'off_topic',
+    'other'
+);
+CREATE TYPE report_status_enum AS ENUM ('pending', 'reviewed', 'resolved', 'dismissed');
+
+CREATE TABLE report (
+    report_id       SERIAL              PRIMARY KEY,
+    reporter_id     INT                 NOT NULL REFERENCES "user"(user_id) ON DELETE CASCADE,
+    target_type     report_target_enum  NOT NULL,
+    target_id       INT                 NOT NULL,
+    reason          report_reason_enum  NOT NULL,
+    description     TEXT,
+    status          report_status_enum  NOT NULL DEFAULT 'pending',
+    created_at      TIMESTAMP           NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolved_at     TIMESTAMP
+);
+
+-- =====================
+-- 11. USER_ENROLLMENT ★ NEW
+-- =====================
+-- Tracks which program(s) a student is following.
+-- A user can be enrolled in multiple programs simultaneously
+-- (e.g., CSIE Fundamental + Multimedia track).
+-- This powers the academic progress dashboard.
+CREATE TABLE user_enrollment (
+    enrollment_id   SERIAL      PRIMARY KEY,
+    user_id         INT         NOT NULL REFERENCES "user"(user_id) ON DELETE CASCADE,
+    program_id      VARCHAR(20) NOT NULL REFERENCES program(program_id) ON DELETE CASCADE,
+    enrolled_at     TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    is_active       BOOLEAN     NOT NULL DEFAULT TRUE,
+    UNIQUE (user_id, program_id)
+);
+
+-- =====================
+-- 12. COURSE_COMPLETION ★ NEW
+-- =====================
+-- Tracks a student's progress through individual courses.
+-- status: 'completed' (passed), 'in_progress' (currently taking),
+--         'planned' (intending to take in a future semester).
+-- Combined with user_enrollment, the app computes:
+--   - Total credits completed per program
+--   - Percentage progress
+--   - Remaining required courses
+-- Progress percentage is calculated at query time, NOT stored,
+-- to avoid stale data when courses are added/removed.
+CREATE TYPE completion_status_enum AS ENUM ('completed', 'in_progress', 'planned');
+
+CREATE TABLE course_completion (
+    completion_id   SERIAL                  PRIMARY KEY,
+    user_id         INT                     NOT NULL REFERENCES "user"(user_id) ON DELETE CASCADE,
+    course_id       INT                     NOT NULL REFERENCES course(course_id) ON DELETE CASCADE,
+    semester_taken  VARCHAR(20),
+    grade           VARCHAR(5),
+    status          completion_status_enum  NOT NULL DEFAULT 'completed',
+    created_at      TIMESTAMP               NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, course_id)
+);
+
+-- =============================================================
+-- INDEXES
+-- =============================================================
+
+-- Posts: list by category (the main community board view)
+CREATE INDEX idx_post_category ON post(category_id, created_at DESC)
+    WHERE is_deleted = FALSE;
+
+-- Posts: list by course (course discussion view)
+CREATE INDEX idx_post_course ON post(course_id, created_at DESC)
+    WHERE course_id IS NOT NULL AND is_deleted = FALSE;
+
+-- Posts: list by user (profile view)
+CREATE INDEX idx_post_user ON post(user_id, created_at DESC);
+
+-- Comments: list for a post (threaded view)
+CREATE INDEX idx_comment_post ON comment(post_id, created_at ASC)
+    WHERE is_deleted = FALSE;
+
+-- Comments: find replies to a parent comment
+CREATE INDEX idx_comment_parent ON comment(parent_comment_id)
+    WHERE parent_comment_id IS NOT NULL;
+
+-- Votes: quickly check if a user already voted on something
+CREATE INDEX idx_vote_target ON vote(target_type, target_id);
+
+-- Course reviews: list all reviews for a course
+CREATE INDEX idx_review_course ON course_review(course_id, created_at DESC);
+
+-- Reports: list pending reports for moderation dashboard
+CREATE INDEX idx_report_status ON report(status, created_at ASC)
+    WHERE status = 'pending';
+
+-- Courses: look up by program (curriculum browser)
+CREATE INDEX idx_course_program ON course(program_id, typical_year, typical_semester);
+
+-- ★ Enrollments: look up all programs a user is enrolled in
+CREATE INDEX idx_enrollment_user ON user_enrollment(user_id)
+    WHERE is_active = TRUE;
+
+-- ★ Course completions: look up all courses a user has completed/is taking
+CREATE INDEX idx_completion_user ON course_completion(user_id, status);
+
+-- ★ Course completions: check how many students completed a specific course
+CREATE INDEX idx_completion_course ON course_completion(course_id);
+
+-- =============================================================
+-- SEED DATA: Categories
+-- =============================================================
+INSERT INTO category (name_en, name_zh, description_en, description_zh, icon)
+VALUES
+    ('Campus Life',     '校園生活',   'Daily campus happenings, events, and student life',
+                                      '校園日常、活動與學生生活', 'campus'),
+    ('Hualien Tips',    '花蓮攻略',   'Food, travel, and local recommendations in Hualien',
+                                      '花蓮美食、旅遊與在地推薦', 'location'),
+    ('Q&A',             '問與答',     'Ask questions and get help from fellow students',
+                                      '提問並獲得同學們的幫助', 'help'),
+    ('Confessions',     '匿名告白',   'Share thoughts anonymously',
+                                      '匿名分享心情', 'heart'),
+    ('Academics',       '課業討論',   'Course discussions, study groups, and academic resources',
+                                      '課程討論、讀書會與學習資源', 'book'),
+    ('Housing',         '租屋資訊',   'Off-campus housing, roommates, and dorm life',
+                                      '校外租屋、室友與宿舍生活', 'home'),
+    ('Lost & Found',    '失物招領',   'Report lost items or found belongings',
+                                      '回報遺失物品或拾獲物品', 'search'),
+    ('Marketplace',     '二手交易',   'Buy, sell, or trade items with other students',
+                                      '與其他同學買賣或交換物品', 'shop');

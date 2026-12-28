@@ -1,0 +1,313 @@
+# Normalization Analysis — NDHU Student Hub
+
+This document verifies that every table in the schema satisfies **Third Normal Form (3NF)** and **Boyce-Codd Normal Form (BCNF)**.
+
+---
+
+## Definitions
+
+- **1NF**: All attributes are atomic (no repeating groups or multi-valued attributes).
+- **2NF**: 1NF + no partial dependencies (every non-key attribute depends on the *entire* primary key, not just part of it).
+- **3NF**: 2NF + no transitive dependencies (no non-key attribute depends on another non-key attribute).
+- **BCNF**: For every non-trivial functional dependency X → Y, X is a superkey.
+
+---
+
+## Table-by-Table Analysis
+
+### 1. department
+
+| Attribute      | Type         |
+|----------------|--------------|
+| department_id  | PK           |
+| name_en        | non-key      |
+| name_zh        | non-key      |
+| college_en     | non-key      |
+| college_zh     | non-key      |
+
+**Functional dependencies:**
+- department_id → name_en, name_zh, college_en, college_zh
+
+**Potential concern:** `college_en` and `college_zh` could be seen as dependent on a "college" entity, creating a transitive dependency (`department_id → college → college_en, college_zh`). However, since we don't track colleges as independent entities and a department's college assignment is a stable 1:1 mapping at NDHU, this denormalization is intentional to avoid an unnecessary join. If NDHU had many departments per college and college data changed frequently, we would extract a `college` table.
+
+**Verdict: BCNF** ✓ (with documented intentional denormalization for college)
+
+---
+
+### 2. program
+
+| Attribute        | Type    |
+|------------------|---------|
+| program_id       | PK      |
+| department_id    | FK      |
+| name_en          | non-key |
+| name_zh          | non-key |
+| required_credits | non-key |
+| program_type     | non-key |
+
+**Functional dependencies:**
+- program_id → department_id, name_en, name_zh, required_credits, program_type
+
+All non-key attributes depend solely on the primary key. No partial or transitive dependencies.
+
+**Verdict: BCNF** ✓
+
+---
+
+### 3. course
+
+| Attribute         | Type    |
+|-------------------|---------|
+| course_id         | PK      |
+| course_code       | UK      |
+| program_id        | FK      |
+| name_en           | non-key |
+| name_zh           | non-key |
+| credits           | non-key |
+| typical_year      | non-key |
+| typical_semester  | non-key |
+| required_in_track | non-key |
+
+**Functional dependencies:**
+- course_id → all other attributes
+- course_code → all other attributes (candidate key)
+
+Both candidate keys are superkeys, so every determinant is a superkey.
+
+**Verdict: BCNF** ✓
+
+---
+
+### 4. user
+
+| Attribute          | Type    |
+|--------------------|---------|
+| user_id            | PK      |
+| email              | UK      |
+| username           | UK      |
+| password_hash      | non-key |
+| display_name       | non-key |
+| department_id      | FK      |
+| year_of_study      | non-key |
+| preferred_language | non-key |
+| created_at         | non-key |
+| is_active          | non-key |
+
+**Functional dependencies:**
+- user_id → all other attributes
+- email → all other attributes (candidate key)
+- username → all other attributes (candidate key)
+
+Three candidate keys, all are superkeys. No non-key attribute determines another non-key attribute.
+
+**Verdict: BCNF** ✓
+
+---
+
+### 5. category
+
+| Attribute      | Type    |
+|----------------|---------|
+| category_id    | PK      |
+| name_en        | non-key |
+| name_zh        | non-key |
+| description_en | non-key |
+| description_zh | non-key |
+| icon           | non-key |
+
+**Functional dependencies:**
+- category_id → all other attributes
+
+Simple single-key table, all attributes depend on PK.
+
+**Verdict: BCNF** ✓
+
+---
+
+### 6. post
+
+| Attribute    | Type    |
+|--------------|---------|
+| post_id      | PK      |
+| user_id      | FK      |
+| category_id  | FK      |
+| course_id    | FK      |
+| title        | non-key |
+| body         | non-key |
+| is_anonymous | non-key |
+| language     | non-key |
+| created_at   | non-key |
+| updated_at   | non-key |
+| is_deleted   | non-key |
+
+**Functional dependencies:**
+- post_id → all other attributes
+
+No partial dependencies (single-column PK). No transitive dependencies — `user_id`, `category_id`, and `course_id` are FKs pointing to other tables, not determining non-key attributes within this table.
+
+**Verdict: BCNF** ✓
+
+---
+
+### 7. comment
+
+| Attribute          | Type    |
+|--------------------|---------|
+| comment_id         | PK      |
+| post_id            | FK      |
+| user_id            | FK      |
+| parent_comment_id  | FK      |
+| body               | non-key |
+| is_anonymous       | non-key |
+| created_at         | non-key |
+| updated_at         | non-key |
+| is_deleted         | non-key |
+
+**Functional dependencies:**
+- comment_id → all other attributes
+
+Same structure as post. Self-referencing FK (parent_comment_id) doesn't create a transitive dependency — it references the same table's PK.
+
+**Verdict: BCNF** ✓
+
+---
+
+### 8. vote
+
+| Attribute   | Type    |
+|-------------|---------|
+| vote_id     | PK      |
+| user_id     | FK      |
+| target_type | non-key |
+| target_id   | non-key |
+| vote_value  | non-key |
+| created_at  | non-key |
+
+**Functional dependencies:**
+- vote_id → all other attributes
+- (user_id, target_type, target_id) → vote_value, created_at (candidate key via UNIQUE constraint)
+
+Both determinants are superkeys.
+
+**Note on polymorphic pattern:** The (target_type, target_id) pair doesn't have a formal FK constraint because it references different tables depending on target_type. This is a known trade-off — referential integrity for votes is enforced at the application layer. The alternative (separate `post_vote` and `comment_vote` tables) would be fully normalized but adds complexity for a simple feature.
+
+**Verdict: BCNF** ✓
+
+---
+
+### 9. course_review
+
+| Attribute      | Type    |
+|----------------|---------|
+| review_id      | PK      |
+| course_id      | FK      |
+| user_id        | FK      |
+| rating         | non-key |
+| difficulty     | non-key |
+| workload       | non-key |
+| body           | non-key |
+| is_anonymous   | non-key |
+| semester_taken | non-key |
+| grade_received | non-key |
+| created_at     | non-key |
+
+**Functional dependencies:**
+- review_id → all other attributes
+- (user_id, course_id) → all other attributes (candidate key via UNIQUE constraint)
+
+Both determinants are superkeys. No transitive dependencies — `semester_taken` and `grade_received` describe *this review*, not the course or user independently.
+
+**Verdict: BCNF** ✓
+
+---
+
+### 10. report
+
+| Attribute   | Type    |
+|-------------|---------|
+| report_id   | PK      |
+| reporter_id | FK      |
+| target_type | non-key |
+| target_id   | non-key |
+| reason      | non-key |
+| description | non-key |
+| status      | non-key |
+| created_at  | non-key |
+| resolved_at | non-key |
+
+**Functional dependencies:**
+- report_id → all other attributes
+
+Simple single-key table. Same polymorphic note as vote applies to (target_type, target_id).
+
+**Verdict: BCNF** ✓
+
+---
+
+### 11. user_enrollment ★ NEW
+
+| Attribute     | Type    |
+|---------------|---------|
+| enrollment_id | PK      |
+| user_id       | FK      |
+| program_id    | FK      |
+| enrolled_at   | non-key |
+| is_active     | non-key |
+
+**Functional dependencies:**
+- enrollment_id → all other attributes
+- (user_id, program_id) → enrollment_id, enrolled_at, is_active (candidate key via UNIQUE constraint)
+
+Both determinants are superkeys. No transitive dependencies — `enrolled_at` and `is_active` describe the enrollment relationship itself, not derivable from user or program alone.
+
+**Verdict: BCNF** ✓
+
+---
+
+### 12. course_completion ★ NEW
+
+| Attribute      | Type    |
+|----------------|---------|
+| completion_id  | PK      |
+| user_id        | FK      |
+| course_id      | FK      |
+| semester_taken | non-key |
+| grade          | non-key |
+| status         | non-key |
+| created_at     | non-key |
+
+**Functional dependencies:**
+- completion_id → all other attributes
+- (user_id, course_id) → completion_id, semester_taken, grade, status, created_at (candidate key via UNIQUE constraint)
+
+Both determinants are superkeys. No transitive dependencies:
+- `semester_taken` describes when this specific user took this specific course
+- `grade` describes this user's performance in this course
+- `status` describes this user's current state with this course
+
+None of these non-key attributes depend on each other — `grade` doesn't determine `status` (a student could have grade 'A' and status 'completed', or grade NULL and status 'in_progress').
+
+**Design note:** We deliberately do NOT store `credits_completed` or `progress_percentage` in this table or in `user_enrollment`. These values are derived from joining `course_completion` with `course` and `program`, computed at query time. Storing them would create update anomalies — adding/removing a course completion would require recalculating and updating the enrollment row.
+
+**Verdict: BCNF** ✓
+
+---
+
+## Summary
+
+| Table             | 1NF | 2NF | 3NF | BCNF | Notes |
+|-------------------|-----|-----|-----|------|-------|
+| department        | ✓   | ✓   | ✓   | ✓    | college denormalization documented |
+| program           | ✓   | ✓   | ✓   | ✓    | |
+| course            | ✓   | ✓   | ✓   | ✓    | |
+| user              | ✓   | ✓   | ✓   | ✓    | 3 candidate keys |
+| category          | ✓   | ✓   | ✓   | ✓    | |
+| post              | ✓   | ✓   | ✓   | ✓    | |
+| comment           | ✓   | ✓   | ✓   | ✓    | self-referencing FK |
+| vote              | ✓   | ✓   | ✓   | ✓    | polymorphic target |
+| course_review     | ✓   | ✓   | ✓   | ✓    | 2 candidate keys |
+| report            | ✓   | ✓   | ✓   | ✓    | polymorphic target |
+| user_enrollment ★ | ✓   | ✓   | ✓   | ✓    | 2 candidate keys |
+| course_completion ★| ✓   | ✓   | ✓   | ✓    | 2 candidate keys, derived fields NOT stored |
+
+**All 12 tables satisfy BCNF.** The only intentional denormalization is the college columns in the department table, which avoids an unnecessary join for a stable 1:1 mapping.

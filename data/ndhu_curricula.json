@@ -1,0 +1,291 @@
+{
+  "departments": [
+    {
+      "department_id": "CSIE",
+      "name_en": "Computer Science and Information Engineering",
+      "name_zh": "資訊工程學系",
+      "college_en": "College of Science and Engineering",
+      "college_zh": "理工學院",
+      "programs": [
+        {
+          "program_id": "CSIE_FUND",
+          "name_en": "Fundamental Program",
+          "name_zh": "基礎學程",
+          "required_credits": 23,
+          "type": "required",
+          "courses": [
+            { "code": "MATH_101", "name_en": "Calculus I", "name_zh": "微積分(一)", "credits": 3, "year": 1, "semester": 1 },
+            { "code": "MATH_102", "name_en": "Calculus II", "name_zh": "微積分(二)", "credits": 3, "year": 1, "semester": 2 },
+            { "code": "PHYS_101", "name_en": "General Physics I", "name_zh": "普通物理學(一)", "credits": 3, "year": 1, "semester": 1 },
+            { "code": "PHYS_102", "name_en": "General Physics II", "name_zh": "普通物理學(二)", "credits": 3, "year": 1, "semester": 2 },
+            { "code": "PHYS_101L", "name_en": "General Physics Lab I", "name_zh": "普通物理實驗(一)", "credits": 1, "year": 1, "semester": 1 },
+            { "code": "PHYS_102L", "name_en": "General Physics Lab II", "name_zh": "普通物理實驗(二)", "credits": 1, "year": 1, "semester": 2 },
+            { "code": "CSIE_101", "name_en": "Introduction to Computer Programming I", "name_zh": "計算機程式設計(一)", "credits": 3, "year": 1, "semester": 1 },
+            { "code": "MATH_201", "name_en": "Linear Algebra", "name_zh": "線性代數", "credits": 3, "year": 2, "semester": 1 },
+            { "code": "CSIE_100", "name_en": "Introduction to Computer Science", "name_zh": "計算機概論", "credits": 3, "year": 1, "semester": 1 }
+          ]
+        },
+        {
+          "program_id": "CSIE_CORE1",
+          "name_en": "Core Program (I)",
+          "name_zh": "核心學程(一)",
+          "required_credits": null,
+          "type": "required",
+          "courses": [
+            { "code": "CSIE_102", "name_en": "Introduction to Computer Programming II", "name_zh": "計算機程式設計(二)", "credits": 3, "year": 1, "semester": 2 },
+            { "code": "CSIE_102L", "name_en": "Introduction to Computer Programming Lab II", "name_zh": "計算機程式設計實習(二)", "credits": 1, "year": 1, "semester": 2 },
+            { "code": "CSIE_201", "name_en": "Digital Logic Design", "name_zh": "數位邏輯設計", "credits": 3, "year": 2, "semester": 1 },
+            { "code": "CSIE_202", "name_en": "Data Structures", "name_zh": "資料結構", "credits": 3, "year": 2, "semester": 1 },
+            { "code": "CSIE_202L", "name_en": "Data Structures Lab", "name_zh": "資料結構實習", "credits": 1, "year": 2, "semester": 1 },
+            { "code": "CSIE_203", "name_en": "Algorithm Design and Analysis", "name_zh": "演算法設計與分析", "credits": 3, "year": 2, "semester": 2 },
+            { "code": "CSIE_203L", "name_en": "Algorithm Design and Analysis Lab", "name_zh": "演算法設計與分析實習", "credits": 1, "year": 2, "semester": 2 },
+            { "code": "MATH_202", "name_en": "Discrete Mathematics", "name_zh": "離散數學", "credits": 3, "year": 2, "semester": 1 }
+          ]
+        },
+        {
+          "program_id": "CSIE_CORE2",
+          "name_en": "Core Program (II)",
+          "name_zh": "核心學程(二)",
+          "required_credits": null,
+          "type": "required",
+          "courses": [
+            { "code": "MATH_301", "name_en": "Probability", "name_zh": "機率論", "credits": 3, "year": 3, "semester": 1 },
+            { "code": "CSIE_301", "name_en": "Computer Organization", "name_zh": "計算機組織", "credits": 3, "year": 3, "semester": 1 },
+            { "code": "CSIE_302", "name_en": "Programming Languages and Compilers", "name_zh": "程式語言與編譯器", "credits": 3, "year": 3, "semester": 1 },
+            { "code": "CSIE_303", "name_en": "Computer Architecture", "name_zh": "計算機結構", "credits": 3, "year": 3, "semester": 2 },
+            { "code": "CSIE_304", "name_en": "Formal Languages", "name_zh": "正規語言", "credits": 3, "year": 3, "semester": 2 },
+            { "code": "CSIE_305", "name_en": "Operating Systems", "name_zh": "作業系統", "credits": 3, "year": 3, "semester": 2 },
+            { "code": "CSIE_401", "name_en": "Undergraduate Project I", "name_zh": "大學專題(一)", "credits": 1, "year": 4, "semester": 1 },
+            { "code": "CSIE_402", "name_en": "Undergraduate Project II", "name_zh": "大學專題(二)", "credits": 1, "year": 4, "semester": 2 }
+          ]
+        },
+        {
+          "program_id": "CSIE_ELEC_MIC",
+          "name_en": "Multimedia and Intelligent Computing",
+          "name_zh": "多媒體與智慧計算學程",
+          "required_credits": 21,
+          "type": "elective_track",
+          "courses": [
+            { "code": "CSIE_E101", "name_en": "Machine Learning", "name_zh": "機器學習", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E102", "name_en": "Deep Learning", "name_zh": "深度學習", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E103", "name_en": "Computer Vision", "name_zh": "電腦視覺", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E104", "name_en": "Artificial Intelligence", "name_zh": "人工智慧", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E105", "name_en": "Data Mining", "name_zh": "資料探勘", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E106", "name_en": "Natural Language Processing", "name_zh": "自然語言處理", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E107", "name_en": "Pattern Recognition", "name_zh": "圖型識別", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E108", "name_en": "Image Processing", "name_zh": "影像處理", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E109", "name_en": "Multimedia Systems", "name_zh": "多媒體系統", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E110", "name_en": "Information Retrieval", "name_zh": "資訊檢索", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E111", "name_en": "Neural Networks", "name_zh": "類神經網路", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E112", "name_en": "Computer Graphics", "name_zh": "電腦圖學", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E113", "name_en": "Digital Signal Processing", "name_zh": "數位訊號處理", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E114", "name_en": "Reinforcement Learning", "name_zh": "強化學習", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E115", "name_en": "Big Data Analytics", "name_zh": "巨量資料分析", "credits": 3, "year": null, "semester": null }
+          ]
+        },
+        {
+          "program_id": "CSIE_ELEC_NS",
+          "name_en": "Network and System",
+          "name_zh": "網路與系統學程",
+          "required_credits": 21,
+          "type": "elective_track",
+          "courses": [
+            { "code": "CSIE_E201", "name_en": "Computer Networks", "name_zh": "計算機網路", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E202", "name_en": "Information Security", "name_zh": "資訊安全", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E203", "name_en": "Cloud Computing", "name_zh": "雲端計算", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E204", "name_en": "Database Systems", "name_zh": "資料庫系統", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E205", "name_en": "Software Engineering", "name_zh": "軟體工程", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E206", "name_en": "Distributed Systems", "name_zh": "分散式系統", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E207", "name_en": "Embedded Systems", "name_zh": "嵌入式系統", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E208", "name_en": "Internet of Things", "name_zh": "物聯網", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E209", "name_en": "Parallel Computing", "name_zh": "平行計算", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E210", "name_en": "Web Programming", "name_zh": "網頁程式設計", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E211", "name_en": "System Administration", "name_zh": "系統管理", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E212", "name_en": "Mobile Application Development", "name_zh": "行動應用程式開發", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E213", "name_en": "Network Security", "name_zh": "網路安全", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E214", "name_en": "Wireless Networks", "name_zh": "無線網路", "credits": 3, "year": null, "semester": null },
+            { "code": "CSIE_E215", "name_en": "Cryptography", "name_zh": "密碼學", "credits": 3, "year": null, "semester": null }
+          ]
+        }
+      ]
+    },
+    {
+      "department_id": "FIN",
+      "name_en": "Finance",
+      "name_zh": "財務金融學系",
+      "college_en": "College of Management",
+      "college_zh": "管理學院",
+      "programs": [
+        {
+          "program_id": "FIN_MGMT_FOUND",
+          "name_en": "College of Management Foundation Program",
+          "name_zh": "管理學院基礎學程",
+          "required_credits": 21,
+          "type": "required",
+          "courses": [
+            { "code": "MGMT_101", "name_en": "Calculus I", "name_zh": "微積分(一)", "credits": 3, "year": 1, "semester": 1 },
+            { "code": "ECON_101", "name_en": "Principles of Economics - Microeconomics", "name_zh": "經濟學原理-個體篇", "credits": 3, "year": 1, "semester": 1 },
+            { "code": "ACCT_101", "name_en": "Principles of Accounting I", "name_zh": "會計學原理(一)", "credits": 3, "year": 1, "semester": 1 },
+            { "code": "MGMT_100", "name_en": "Management", "name_zh": "管理學", "credits": 3, "year": 1, "semester": 2 },
+            { "code": "MGMT_102", "name_en": "Business English", "name_zh": "商用英文", "credits": 3, "year": 1, "semester": 2 },
+            { "code": "STAT_201", "name_en": "Statistics I", "name_zh": "統計學(一)", "credits": 3, "year": 2, "semester": 1 },
+            { "code": "LAW_201", "name_en": "Business Law", "name_zh": "商事法", "credits": 3, "year": 2, "semester": 1 }
+          ]
+        },
+        {
+          "program_id": "FIN_CORE",
+          "name_en": "Finance Department Core Program",
+          "name_zh": "財務金融學系核心學程",
+          "required_credits": 27,
+          "type": "required",
+          "courses": [
+            { "code": "MGMT_103", "name_en": "Calculus II", "name_zh": "微積分(二)", "credits": 3, "year": 1, "semester": 2 },
+            { "code": "ECON_102", "name_en": "Principles of Economics - Macroeconomics", "name_zh": "經濟學原理-總體篇", "credits": 3, "year": 1, "semester": 2 },
+            { "code": "ACCT_102", "name_en": "Principles of Accounting II", "name_zh": "會計學原理(二)", "credits": 3, "year": 1, "semester": 2 },
+            { "code": "FIN_201", "name_en": "Financial Mathematics I", "name_zh": "財務數學(一)", "credits": 3, "year": 2, "semester": 1 },
+            { "code": "STAT_202", "name_en": "Statistics II", "name_zh": "統計學(二)", "credits": 3, "year": 2, "semester": 2 },
+            { "code": "FIN_202", "name_en": "Financial Software Applications", "name_zh": "財務軟體應用", "credits": 3, "year": 2, "semester": 2 },
+            { "code": "FIN_203", "name_en": "Econometrics I", "name_zh": "計量經濟學(一)", "credits": 3, "year": 3, "semester": 1 },
+            { "code": "FIN_204", "name_en": "Investments", "name_zh": "投資學", "credits": 3, "year": 2, "semester": 2 },
+            { "code": "FIN_205", "name_en": "Financial Management", "name_zh": "財務管理", "credits": 3, "year": 2, "semester": 2 }
+          ]
+        },
+        {
+          "program_id": "FIN_TRACK_FIN",
+          "name_en": "Finance Track",
+          "name_zh": "財務學程",
+          "required_credits": null,
+          "type": "elective_track",
+          "courses": [
+            { "code": "FIN_E101", "name_en": "Intermediate Financial Management", "name_zh": "中級財務管理", "credits": 3, "year": 2, "semester": null, "required_in_track": true },
+            { "code": "FIN_E102", "name_en": "Derivatives", "name_zh": "衍生性金融商品", "credits": 3, "year": 3, "semester": null, "required_in_track": true },
+            { "code": "FIN_E103", "name_en": "Financial Case Studies", "name_zh": "財務個案", "credits": 3, "year": 4, "semester": null, "required_in_track": true },
+            { "code": "FIN_E104", "name_en": "Intermediate Accounting (I)", "name_zh": "中級會計學(上)", "credits": 4, "year": 2, "semester": null, "required_in_track": false },
+            { "code": "FIN_E105", "name_en": "Intermediate Accounting (II)", "name_zh": "中級會計學(下)", "credits": 4, "year": 2, "semester": null, "required_in_track": false },
+            { "code": "FIN_E106", "name_en": "Money and Banking", "name_zh": "貨幣銀行學", "credits": 3, "year": 3, "semester": null, "required_in_track": true },
+            { "code": "FIN_E107", "name_en": "Financial Statement Analysis", "name_zh": "財務報表分析", "credits": 3, "year": 3, "semester": null, "required_in_track": false },
+            { "code": "FIN_E108", "name_en": "International Financial Management", "name_zh": "國際財務管理", "credits": 3, "year": 3, "semester": null, "required_in_track": false },
+            { "code": "FIN_E109", "name_en": "Portfolio Theory", "name_zh": "投資組合理論", "credits": 3, "year": 3, "semester": null, "required_in_track": false },
+            { "code": "FIN_E110", "name_en": "Econometrics II", "name_zh": "計量經濟學(二)", "credits": 3, "year": 3, "semester": null, "required_in_track": false },
+            { "code": "FIN_E111", "name_en": "Financial English", "name_zh": "財經英文", "credits": 3, "year": 3, "semester": null, "required_in_track": true },
+            { "code": "FIN_E112", "name_en": "Finance Practice Seminar", "name_zh": "財金實務講座", "credits": 1, "year": 3, "semester": null, "required_in_track": false },
+            { "code": "FIN_E113", "name_en": "Behavioral Finance", "name_zh": "行為財務學", "credits": 3, "year": 4, "semester": null, "required_in_track": true },
+            { "code": "FIN_E114", "name_en": "Corporate Internship", "name_zh": "企業實習", "credits": 2, "year": 4, "semester": null, "required_in_track": false }
+          ]
+        },
+        {
+          "program_id": "FIN_TRACK_BANK",
+          "name_en": "Banking / Financial Institutions Track",
+          "name_zh": "金融學程",
+          "required_credits": null,
+          "type": "elective_track",
+          "courses": [
+            { "code": "FIN_E201", "name_en": "Money and Banking", "name_zh": "貨幣銀行學", "credits": 3, "year": 3, "semester": null, "required_in_track": true },
+            { "code": "FIN_E202", "name_en": "Derivatives", "name_zh": "衍生性金融商品", "credits": 3, "year": 3, "semester": null, "required_in_track": true },
+            { "code": "FIN_E203", "name_en": "Financial Institutions and Markets", "name_zh": "金融機構與市場", "credits": 3, "year": 4, "semester": null, "required_in_track": true },
+            { "code": "FIN_E204", "name_en": "Financial Mathematics II", "name_zh": "財務數學(二)", "credits": 3, "year": 2, "semester": null, "required_in_track": false },
+            { "code": "FIN_E205", "name_en": "Financial Practice", "name_zh": "金融實務", "credits": 3, "year": 3, "semester": null, "required_in_track": false },
+            { "code": "FIN_E206", "name_en": "Mathematical Statistics I", "name_zh": "數理統計學(一)", "credits": 3, "year": 3, "semester": null, "required_in_track": true },
+            { "code": "FIN_E207", "name_en": "Fund Management", "name_zh": "基金管理", "credits": 3, "year": 3, "semester": null, "required_in_track": false },
+            { "code": "FIN_E208", "name_en": "Risk Management", "name_zh": "風險管理", "credits": 3, "year": 3, "semester": null, "required_in_track": false },
+            { "code": "FIN_E209", "name_en": "International Financial Markets", "name_zh": "國際金融市場", "credits": 3, "year": 3, "semester": null, "required_in_track": true },
+            { "code": "FIN_E210", "name_en": "Fixed Income Securities", "name_zh": "固定收益證券", "credits": 3, "year": 4, "semester": null, "required_in_track": false }
+          ]
+        }
+      ]
+    },
+    {
+      "department_id": "BM",
+      "name_en": "Business Management",
+      "name_zh": "企業管理學系",
+      "college_en": "College of Management",
+      "college_zh": "管理學院",
+      "programs": [
+        {
+          "program_id": "BM_REQUIRED",
+          "name_en": "Required Courses",
+          "name_zh": "必修課程",
+          "required_credits": null,
+          "type": "required",
+          "courses": [
+            { "code": "BM_101", "name_en": "Business Calculus", "name_zh": "商用微積分", "credits": 3, "year": 1, "semester": 1 },
+            { "code": "BM_102", "name_en": "Principles of Economics - Macroeconomics", "name_zh": "經濟學原理-總體篇", "credits": 3, "year": 1, "semester": 1 },
+            { "code": "BM_103", "name_en": "Principles of Accounting I", "name_zh": "會計學原理(一)", "credits": 3, "year": 1, "semester": 1 },
+            { "code": "BM_104", "name_en": "Management", "name_zh": "管理學", "credits": 3, "year": 1, "semester": 1 },
+            { "code": "BM_105", "name_en": "International Business Communication", "name_zh": "國際商務溝通", "credits": 3, "year": 1, "semester": 2 },
+            { "code": "BM_106", "name_en": "Statistics I", "name_zh": "統計學(一)", "credits": 3, "year": 1, "semester": 2 },
+            { "code": "BM_107", "name_en": "Principles of Accounting II", "name_zh": "會計學原理(二)", "credits": 3, "year": 1, "semester": 2 },
+            { "code": "BM_108", "name_en": "Principles of Economics - Microeconomics", "name_zh": "經濟學原理-個體篇", "credits": 3, "year": 1, "semester": 2 },
+            { "code": "BM_201", "name_en": "Business Law", "name_zh": "商事法", "credits": 3, "year": 2, "semester": 1 },
+            { "code": "BM_202", "name_en": "Marketing Management", "name_zh": "行銷管理", "credits": 3, "year": 2, "semester": 1 },
+            { "code": "BM_203", "name_en": "Operations Research", "name_zh": "作業研究", "credits": 3, "year": 2, "semester": 2 },
+            { "code": "BM_204", "name_en": "Human Resource Management", "name_zh": "人力資源管理", "credits": 3, "year": 2, "semester": 2 },
+            { "code": "BM_205", "name_en": "Production and Operations Management", "name_zh": "生產與作業管理", "credits": 3, "year": 2, "semester": 2 },
+            { "code": "BM_301", "name_en": "Financial Management", "name_zh": "財務管理", "credits": 3, "year": 3, "semester": 1 },
+            { "code": "BM_302", "name_en": "Business Ethics Seminar", "name_zh": "企業倫理講座", "credits": 1, "year": 3, "semester": 2 },
+            { "code": "BM_401", "name_en": "Business Strategy and Analysis", "name_zh": "企業策略與分析", "credits": 3, "year": 4, "semester": 1 }
+          ]
+        },
+        {
+          "program_id": "BM_TRACK_SM",
+          "name_en": "Strategy and Marketing Track",
+          "name_zh": "策略與行銷學程",
+          "required_credits": null,
+          "type": "elective_track",
+          "courses": [
+            { "code": "BM_E101", "name_en": "Organizational Behavior", "name_zh": "組織行為", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E102", "name_en": "Small and Medium Enterprise Management", "name_zh": "中小企業管理", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E103", "name_en": "Business Case Studies", "name_zh": "企業個案研究", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E104", "name_en": "Technology Innovation and Platform Strategy", "name_zh": "技術創新與平台策略", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E105", "name_en": "Entrepreneurship Management", "name_zh": "創業管理", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E106", "name_en": "Industry and Competitive Analysis", "name_zh": "產業與競爭分析", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E107", "name_en": "Innovation and Knowledge Management", "name_zh": "創新與知識管理", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E108", "name_en": "Company Visits", "name_zh": "企業參訪", "credits": 1, "year": null, "semester": null },
+            { "code": "BM_E109", "name_en": "Business Ethics Decision Making", "name_zh": "企業倫理決策", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E110", "name_en": "Seminar: Business Topics", "name_zh": "專題討論：企業專題講座", "credits": 1, "year": null, "semester": null },
+            { "code": "BM_E111", "name_en": "Statistics II", "name_zh": "統計學(二)", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E112", "name_en": "Management Mathematics", "name_zh": "管理數學", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E113", "name_en": "Consumer Behavior", "name_zh": "消費者行為", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E114", "name_en": "Business Logistics Management", "name_zh": "商業物流管理", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E115", "name_en": "Channel Strategy and Management", "name_zh": "通路策略與管理", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E116", "name_en": "Marketing Planning Practice", "name_zh": "行銷企劃實務", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E117", "name_en": "Market Analysis and Marketing Strategy", "name_zh": "市場分析與行銷策略", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E118", "name_en": "E-Commerce", "name_zh": "電子商務", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E119", "name_en": "Customer Relationship Management", "name_zh": "顧客關係管理", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E120", "name_en": "Service Marketing and Management", "name_zh": "服務行銷與管理", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E121", "name_en": "Total Quality Management", "name_zh": "全面品質管理", "credits": 3, "year": null, "semester": null }
+          ]
+        },
+        {
+          "program_id": "BM_TRACK_SCD",
+          "name_en": "Supply Chain and Distribution Track",
+          "name_zh": "供應鏈與流通學程",
+          "required_credits": null,
+          "type": "elective_track",
+          "courses": [
+            { "code": "BM_E201", "name_en": "Statistics II", "name_zh": "統計學(二)", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E202", "name_en": "Management Statistics", "name_zh": "管理統計學", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E203", "name_en": "Business Logistics Management", "name_zh": "商業物流管理", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E204", "name_en": "Total Quality Management", "name_zh": "全面品質管理", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E205", "name_en": "Supply Chain Management", "name_zh": "供應鏈管理", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E206", "name_en": "Company Visits", "name_zh": "企業參訪", "credits": 1, "year": null, "semester": null },
+            { "code": "BM_E207", "name_en": "Seminar: Business Topics", "name_zh": "專題討論：企業專題講座", "credits": 1, "year": null, "semester": null },
+            { "code": "BM_E208", "name_en": "Technology Innovation and Platform Strategy", "name_zh": "技術創新與平台策略", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E209", "name_en": "Customer Relationship Management", "name_zh": "顧客關係管理", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E210", "name_en": "Purchasing and Supply Management", "name_zh": "採購與供應管理", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E211", "name_en": "Management Mathematics", "name_zh": "管理數學", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E212", "name_en": "Channel Strategy and Management", "name_zh": "通路策略與管理", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E213", "name_en": "Market Analysis and Marketing Strategy", "name_zh": "市場分析與行銷策略", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E214", "name_en": "Warehouse Planning and Operations", "name_zh": "倉儲規劃與營運系統", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E215", "name_en": "Decision Analysis and Management", "name_zh": "決策分析與管理", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E216", "name_en": "Business Management Topics", "name_zh": "企業管理專題", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E217", "name_en": "Business Applications of Data Science", "name_zh": "資料科學的商業運用", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E218", "name_en": "Workplace Experience", "name_zh": "職場體驗", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E219", "name_en": "E-Commerce", "name_zh": "電子商務", "credits": 3, "year": null, "semester": null },
+            { "code": "BM_E220", "name_en": "Production Planning and Scheduling", "name_zh": "生產計劃與排程", "credits": 3, "year": null, "semester": null }
+          ]
+        }
+      ]
+    }
+  ]
+}

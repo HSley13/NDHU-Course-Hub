@@ -1,0 +1,156 @@
+// Router wires every handler to its HTTP route using chi.
+//
+// Route structure:
+//   /api/v1/
+//     auth/          — register, login, logout, me
+//     departments/   — browse departments, programs, courses
+//     enrollments/   — academic progress enrollment
+//     completions/   — course completion tracking
+//     categories/    — community board categories
+//     posts/         — community posts + comments
+//     comments/      — edit/delete comments
+//     courses/{code}/reviews — course reviews
+//     reviews/       — edit/delete reviews
+//     votes/         — polymorphic upvote/downvote
+//     reports/       — content moderation
+//
+// Middleware layers:
+//   1. CORS — allows the React frontend to call the API
+//   2. Rate limiter — per-IP throttle on auth endpoints
+//   3. JWT auth — protects routes that need a logged-in user
+package router
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	chimw "github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/cors"
+	"github.com/HSley13/ndhu-student-hub/internal/handler"
+	"github.com/HSley13/ndhu-student-hub/internal/middleware"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// New creates and returns a fully-wired chi.Router.
+// It takes the DB pool and JWT secret so it can build the handlers
+// and auth middleware.
+func New(db *pgxpool.Pool, jwtSecret string) chi.Router {
+	r := chi.NewRouter()
+
+	// ---- Global middleware ----
+
+	// Built-in chi middleware for logging and panic recovery
+	r.Use(chimw.Logger)
+	r.Use(chimw.Recoverer)
+
+	// CORS — allow the React frontend (usually localhost:5173 in dev)
+	r.Use(cors.Handler(cors.Options{
+		AllowedOrigins:   []string{"http://localhost:5173", "http://localhost:3000"},
+		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowedHeaders:   []string{"Content-Type", "Authorization"},
+		AllowCredentials: true, // needed for HTTP-only cookies
+		MaxAge:           300,
+	}))
+
+	// ---- Instantiate handlers ----
+	authHandler := &handler.AuthHandler{DB: db, JWTSecret: jwtSecret}
+	deptHandler := &handler.DepartmentHandler{DB: db}
+	postHandler := &handler.PostHandler{DB: db}
+	reviewHandler := &handler.ReviewHandler{DB: db}
+	voteHandler := &handler.VoteHandler{DB: db}
+	reportHandler := &handler.ReportHandler{DB: db}
+	progressHandler := &handler.ProgressHandler{DB: db}
+
+	// Auth middleware factory — validates JWT from HTTP-only cookie
+	authMW := middleware.Auth(jwtSecret)
+
+	// Rate limiter for auth endpoints: 5 requests/sec with burst of 10
+	authLimiter := middleware.NewRateLimiter(5, 10)
+
+	// ---- Routes ----
+	r.Route("/api/v1", func(r chi.Router) {
+
+		// === Auth (public, with rate limiting) ===
+		r.Group(func(r chi.Router) {
+			r.Use(authLimiter.Limit)
+			r.Post("/auth/register", authHandler.Register)
+			r.Post("/auth/login", authHandler.Login)
+		})
+		r.Post("/auth/logout", authHandler.Logout)
+
+		// Auth — get current user (needs JWT)
+		r.With(authMW).Get("/auth/me", authHandler.Me)
+
+		// === Departments / Programs / Courses (public) ===
+		r.Get("/departments", deptHandler.ListDepartments)
+		r.Get("/departments/{id}", deptHandler.GetDepartment)
+		r.Get("/departments/{id}/programs", deptHandler.ListPrograms)
+		r.Get("/programs/{id}", deptHandler.GetProgram)
+		r.Get("/courses", deptHandler.ListCourses)
+
+		// === Community Board Categories (public) ===
+		r.Get("/categories", postHandler.ListCategories)
+
+		// === Posts (public read, auth write) ===
+		r.Get("/posts", postHandler.ListPosts)
+		r.Get("/posts/{id}", postHandler.GetPost)
+
+		r.Group(func(r chi.Router) {
+			r.Use(authMW)
+			r.Post("/posts", postHandler.CreatePost)
+			r.Put("/posts/{id}", postHandler.UpdatePost)
+			r.Delete("/posts/{id}", postHandler.DeletePost)
+
+			// Comments under a post
+			r.Post("/posts/{id}/comments", postHandler.CreateComment)
+			r.Put("/comments/{id}", postHandler.UpdateComment)
+			r.Delete("/comments/{id}", postHandler.DeleteComment)
+		})
+
+		// === Course Reviews (public read, auth write) ===
+		r.Get("/courses/{code}/reviews", reviewHandler.ListReviews)
+
+		r.Group(func(r chi.Router) {
+			r.Use(authMW)
+			r.Post("/courses/{code}/reviews", reviewHandler.CreateReview)
+			r.Put("/reviews/{id}", reviewHandler.UpdateReview)
+			r.Delete("/reviews/{id}", reviewHandler.DeleteReview)
+		})
+
+		// === Votes (public read for summary, auth write) ===
+		r.Get("/votes", voteHandler.GetVoteSummary)
+		r.With(authMW).Post("/votes", voteHandler.CastVote)
+
+		// === Reports (auth required for both) ===
+		r.Group(func(r chi.Router) {
+			r.Use(authMW)
+			r.Post("/reports", reportHandler.CreateReport)
+			r.Get("/reports", reportHandler.ListReports)
+		})
+
+		// === Academic Progress (auth required) ===
+		r.Group(func(r chi.Router) {
+			r.Use(authMW)
+
+			// Enrollments
+			r.Get("/enrollments", progressHandler.ListEnrollments)
+			r.Post("/enrollments", progressHandler.CreateEnrollment)
+			r.Delete("/enrollments/{id}", progressHandler.DeleteEnrollment)
+			r.Get("/enrollments/{id}/progress", progressHandler.GetProgress)
+
+			// Course completions
+			r.Get("/completions", progressHandler.ListCompletions)
+			r.Post("/completions", progressHandler.CreateCompletion)
+			r.Put("/completions/{id}", progressHandler.UpdateCompletion)
+			r.Delete("/completions/{id}", progressHandler.DeleteCompletion)
+		})
+	})
+
+	// Health check — useful for Docker HEALTHCHECK and load balancers
+	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"status":"ok"}`))
+	})
+
+	return r
+}
