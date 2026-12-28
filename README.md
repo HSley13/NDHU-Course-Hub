@@ -38,6 +38,10 @@ A bilingual (English / 中文) campus community platform for National Dong Hwa U
 - See total credits earned, credits remaining, and **progress percentage** per program
 - Covers department-specific, general, and elective tracks
 - One enrollment per program per user; one completion record per course per user
+- The same course listed in two programs (e.g. BM "Statistics II") counts for both once completed
+- **Prerequisites & planner**: each course page shows its full prerequisite chain; the progress page answers
+  "what can I take next?" and warns about planned courses whose prerequisites aren't done.
+  Prerequisites are curated from the course sequence (`data/prerequisites.sql`), not an official NDHU list
 
 ### 💬 Community Board
 - **6 categories**: Campus Life, Hualien Tips, Q&A, Confessions, Academics, Housing
@@ -122,6 +126,7 @@ Full documentation lives in the `docs/` folder:
 - **[`docs/normalization_analysis.md`](docs/normalization_analysis.md)** — BCNF verification for all 13 tables
 - **[`data/ndhu_curricula.json`](data/ndhu_curricula.json)** — Curriculum data for 3 departments, 12 programs, 152 courses
 - **[`data/seed.sql`](data/seed.sql)** — SQL seed script for departments, programs, courses, and categories
+- **[`data/prerequisites.sql`](data/prerequisites.sql)** — 16 curated prerequisite pairs (not official)
 
 ### Entity Summary
 
@@ -132,6 +137,7 @@ Full documentation lives in the `docs/` folder:
 | Program           | Tracks within departments (required/elective) |
 | Course            | Individual courses with credits and scheduling|
 | UserEnrollment    | Student ↔ Program registration                |
+| CoursePrerequisite| Course → Course requirement (acyclic)         |
 | CourseCompletion   | Student ↔ Course progress tracking            |
 | Category          | Community board categories (6 bilingual)      |
 | Post              | Community posts with anonymity toggle         |
@@ -147,6 +153,8 @@ Full documentation lives in the `docs/` folder:
 - **Soft deletes**: `is_deleted` boolean on Post and Comment (preserves thread structure)
 - **Progress computed at query time**: No stored percentage — avoids update anomalies when courses are added/removed
 - **Partial indexes**: PostgreSQL `WHERE` clauses on indexes to skip deleted/inactive rows
+- **Recursive queries**: `WITH RECURSIVE` walks the prerequisite graph; a trigger uses the same technique to reject cycles
+- **Views**: `course_equivalence` derives same-course pairs instead of storing them
 
 ---
 
@@ -187,6 +195,11 @@ Base URL: `http://localhost:8080/api/v1`
 |--------|------------------------------------|--------------------------------|------|
 | GET    | `/courses`                         | List/search courses            | No   |
 | GET    | `/courses/:code`                   | Course details + review averages | No |
+
+| Method | Endpoint                           | Description                    | Auth |
+|--------|------------------------------------|--------------------------------|------|
+| GET    | `/courses/:code/prerequisites`     | Prerequisite chain (recursive) + courses it unlocks | No |
+| GET    | `/planner`                         | Courses I can take next + prerequisite warnings | Yes |
 
 `GET /courses` filters: `department_id`, `program_id`, `year`, `semester`,
 `required=true|false`, and `q` (matches code, English or Chinese name).
@@ -296,7 +309,8 @@ ndhu-course-system/
 │   └── vite.config.js
 ├── data/
 │   ├── ndhu_curricula.json       ← Raw curriculum data (152 courses)
-│   └── seed.sql                  ← SQL seed for departments, programs, courses
+│   ├── seed.sql                  ← SQL seed for departments, programs, courses
+│   └── prerequisites.sql         ← Curated prerequisite pairs
 ├── docs/
 │   ├── er_design.md              ← ER diagram documentation
 │   ├── schema.sql                ← Full PostgreSQL DDL
