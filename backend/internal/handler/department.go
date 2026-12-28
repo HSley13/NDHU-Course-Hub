@@ -270,7 +270,7 @@ func (h *DepartmentHandler) ListCourses(w http.ResponseWriter, r *http.Request) 
 	if q := strings.TrimSpace(params.Get("q")); q != "" {
 		// One placeholder, three columns; ILIKE wildcards in q are escaped
 		// so user input is matched literally.
-		escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
+		escaped := escapeLike(q)
 		query += ` AND (c.course_code ILIKE $` + itoa(argIdx) +
 			` OR c.name_en ILIKE $` + itoa(argIdx) +
 			` OR c.name_zh ILIKE $` + itoa(argIdx) + `)`

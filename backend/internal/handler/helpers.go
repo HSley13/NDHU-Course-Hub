@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -56,6 +57,11 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst interface{}) bool {
 // used when building dynamic SQL parameter placeholders like $1, $2.
 func itoa(n int) string {
 	return strconv.Itoa(n)
+}
+
+// escapeLike escapes LIKE/ILIKE wildcards so user input matches literally.
+func escapeLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
 // PostgreSQL SQLSTATE codes we map to HTTP statuses.

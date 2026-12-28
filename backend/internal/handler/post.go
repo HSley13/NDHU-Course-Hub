@@ -148,7 +148,7 @@ func (h *PostHandler) ListPosts(w http.ResponseWriter, r *http.Request) {
 		argIdx++
 	}
 	if q := strings.TrimSpace(params.Get("q")); q != "" {
-		escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
+		escaped := escapeLike(q)
 		query += ` AND (p.title ILIKE $` + itoa(argIdx) + ` OR p.body ILIKE $` + itoa(argIdx) + `)`
 		args = append(args, "%"+escaped+"%")
 		argIdx++
