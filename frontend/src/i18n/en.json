@@ -12,7 +12,8 @@
     "register": "Sign up",
     "logout": "Log out",
     "profile": "Profile",
-    "language": "中文"
+    "language": "中文",
+    "saved": "Saved"
   },
   "theme": {
     "label": "Theme: {{theme}} (click to change)",
@@ -169,6 +170,22 @@
     "sharedHint": "Same course listed in several programs — it counts once toward your total credits.",
     "sharedItem": "{{codes}} · counts for {{programs}}",
     "empty": "Enroll in a program to see your graduation audit."
+  },
+  "saved": {
+    "title": "Saved",
+    "postsTab": "Saved posts",
+    "followingTab": "Following",
+    "noPosts": "No saved posts yet — use ☆ Save on any post.",
+    "noFollows": "You're not following any courses yet — use Follow on a course page.",
+    "feed": "New on courses you follow",
+    "noFeed": "Nothing new on your followed courses yet.",
+    "courses": "Courses you follow",
+    "save": "Save",
+    "saved": "Saved",
+    "follow": "Follow",
+    "following": "Following",
+    "review": "reviewed",
+    "post": "posted"
   },
   "board": {
     "title": "Community Board",

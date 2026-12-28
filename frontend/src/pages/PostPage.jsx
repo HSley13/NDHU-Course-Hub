@@ -8,6 +8,7 @@ import { ErrorBox, Loading, TimeAgo } from '../components/ui'
 import VoteButtons from '../components/VoteButtons'
 import ReportButton from '../components/ReportButton'
 import Markdown from '../components/Markdown'
+import { BookmarkButton } from '../components/ToggleButtons'
 import MarkdownEditor from '../components/MarkdownEditor'
 import { PostMeta } from './BoardPage'
 
@@ -67,6 +68,7 @@ export default function PostPage() {
                     <button className="btn-ghost text-red-600" onClick={remove}>{t('common.delete')}</button>
                   </>
                 )}
+                <BookmarkButton postId={p.post_id} bookmarked={p.is_bookmarked} key={`bm-${p.post_id}`} />
                 {!p.is_mine && <ReportButton targetType="post" targetId={p.post_id} />}
               </div>
             </>

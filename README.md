@@ -53,6 +53,7 @@ A bilingual (English / 中文) campus community platform for National Dong Hwa U
 - Upvote / downvote system (one vote per user per target; voting the other way flips it)
 - Report system for moderation (spam, harassment, misinformation, etc.)
 - Soft deletes — posts and comments are marked `is_deleted`, not removed
+- **Save posts** (☆) and **follow courses**; the Saved page shows your saved posts and a feed of new posts and reviews on followed courses
 - **Search** ranked by relevance: English stemming ("studying" finds "study"), Chinese substrings
   (`期中考`), and typo tolerance ("algoritm" finds Algorithm Design and Analysis), with matches highlighted
 
@@ -125,9 +126,9 @@ The professor can `docker compose up` and have the full system running.
 
 Full documentation lives in the `docs/` folder:
 
-- **[`docs/er_design.md`](docs/er_design.md)** — 13 entities, all attributes, relationships, cardinalities, and business rules
+- **[`docs/er_design.md`](docs/er_design.md)** — 15 entities, all attributes, relationships, cardinalities, and business rules
 - **[`docs/schema.sql`](docs/schema.sql)** — Complete PostgreSQL DDL with constraints, indexes, and seed data
-- **[`docs/normalization_analysis.md`](docs/normalization_analysis.md)** — BCNF verification for all 13 tables
+- **[`docs/normalization_analysis.md`](docs/normalization_analysis.md)** — BCNF verification for all 15 tables
 - **[`data/ndhu_curricula.json`](data/ndhu_curricula.json)** — Curriculum data for 3 departments, 12 programs, 152 courses
 - **[`data/seed.sql`](data/seed.sql)** — SQL seed script for departments, programs, courses, and categories
 - **[`data/prerequisites.sql`](data/prerequisites.sql)** — 16 curated prerequisite pairs (not official)
@@ -142,6 +143,8 @@ Full documentation lives in the `docs/` folder:
 | Course            | Individual courses with credits and scheduling|
 | UserEnrollment    | Student ↔ Program registration                |
 | CoursePrerequisite| Course → Course requirement (acyclic)         |
+| Bookmark          | Student ↔ saved Post                          |
+| CourseFollow      | Student ↔ followed Course (feed)              |
 | CourseCompletion   | Student ↔ Course progress tracking            |
 | Category          | Community board categories (6 bilingual)      |
 | Post              | Community posts with anonymity toggle         |
@@ -268,6 +271,18 @@ Chinese), or fuzzy (trigram) matches; with `q`, `sort` defaults to `relevance`
 
 `POST /votes` returns **201** for a new vote, **200** when it flips an existing
 vote, and **409** when repeating the same vote.
+
+### Saved Posts & Followed Courses
+
+| Method | Endpoint                           | Description                    | Auth |
+|--------|------------------------------------|--------------------------------|------|
+| GET    | `/bookmarks`                       | My saved posts (newest first)  | Yes  |
+| PUT    | `/bookmarks/:postId`               | Save a post (idempotent)       | Yes  |
+| DELETE | `/bookmarks/:postId`               | Un-save a post                 | Yes  |
+| GET    | `/follows`                         | Courses I follow               | Yes  |
+| PUT    | `/courses/:code/follow`            | Follow a course (idempotent)   | Yes  |
+| DELETE | `/courses/:code/follow`            | Unfollow a course              | Yes  |
+| GET    | `/feed?limit=30`                   | New posts & reviews on followed courses | Yes |
 
 ### Reports
 

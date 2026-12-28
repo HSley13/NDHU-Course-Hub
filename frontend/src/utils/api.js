@@ -94,4 +94,13 @@ export const api = {
   vote: (targetType, targetId, value) => post('/votes', { target_type: targetType, target_id: targetId, value }),
   removeVote: (id) => del(`/votes/${id}`),
   report: (data) => post('/reports', data),
+
+  // Saved posts & followed courses
+  bookmarks: () => get('/bookmarks'),
+  saveBookmark: (postId) => put(`/bookmarks/${postId}`),
+  removeBookmark: (postId) => del(`/bookmarks/${postId}`),
+  follows: () => get('/follows'),
+  follow: (code) => put(`/courses/${code}/follow`),
+  unfollow: (code) => del(`/courses/${code}/follow`),
+  feed: (limit) => get('/feed', { limit }),
 }

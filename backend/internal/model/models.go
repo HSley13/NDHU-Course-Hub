@@ -152,6 +152,7 @@ type Post struct {
 	CommentCount int       `json:"comment_count"`
 	UserVote     int       `json:"user_vote"` // -1, 0, or +1 for the current viewer
 	IsMine       bool      `json:"is_mine"`
+	IsBookmarked bool      `json:"is_bookmarked"` // saved by the current viewer
 }
 
 // =====================

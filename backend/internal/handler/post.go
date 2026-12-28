@@ -73,7 +73,7 @@ const (
 )
 
 // postSelect is the shared SELECT for posts. $1 is always the viewer's
-// user_id (0 when logged out) and is used for user_vote.
+// user_id (0 when logged out) and is used for user_vote and is_bookmarked.
 const postSelect = `SELECT p.post_id, p.user_id, u.username, u.display_name,
 	p.category_id, p.course_id, c.course_code, p.title, p.body,
 	p.is_anonymous, p.language, p.created_at, p.updated_at,
@@ -82,7 +82,8 @@ const postSelect = `SELECT p.post_id, p.user_id, u.username, u.display_name,
 	(SELECT COUNT(*) FROM comment cm
 	  WHERE cm.post_id = p.post_id AND cm.is_deleted = false) AS comment_count,
 	COALESCE((SELECT v.vote_value FROM vote v
-	          WHERE v.target_type = 'post' AND v.target_id = p.post_id AND v.user_id = $1), 0) AS user_vote
+	          WHERE v.target_type = 'post' AND v.target_id = p.post_id AND v.user_id = $1), 0) AS user_vote,
+	EXISTS (SELECT 1 FROM bookmark bm WHERE bm.post_id = p.post_id AND bm.user_id = $1) AS is_bookmarked
 	FROM post p
 	JOIN "user" u ON u.user_id = p.user_id
 	LEFT JOIN course c ON c.course_id = p.course_id`
@@ -95,7 +96,7 @@ func scanPost(row pgx.Row, viewerID int) (model.Post, error) {
 		&p.PostID, &p.UserID, &author.Username, &author.DisplayName,
 		&p.CategoryID, &p.CourseID, &p.CourseCode, &p.Title, &p.Body,
 		&p.IsAnonymous, &p.Language, &p.CreatedAt, &p.UpdatedAt,
-		&p.Score, &p.CommentCount, &p.UserVote,
+		&p.Score, &p.CommentCount, &p.UserVote, &p.IsBookmarked,
 	)
 	if err != nil {
 		return p, err

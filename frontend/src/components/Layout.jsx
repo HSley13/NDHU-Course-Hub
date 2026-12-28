@@ -8,6 +8,7 @@ const navItems = [
   { to: '/courses', key: 'nav.courses' },
   { to: '/progress', key: 'nav.progress' },
   { to: '/board', key: 'nav.board' },
+  { to: '/saved', key: 'nav.saved', auth: true }, // only shown when logged in
 ]
 
 export default function Layout() {
@@ -36,7 +37,7 @@ export default function Layout() {
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex">
-            {navItems.map((item) => (
+            {navItems.filter((item) => !item.auth || user).map((item) => (
               <NavLink key={item.to} to={item.to} className={navClass}>
                 {t(item.key)}
               </NavLink>
@@ -76,7 +77,7 @@ export default function Layout() {
 
         {menuOpen && (
           <nav className="flex flex-col gap-1 border-t border-slate-200 px-4 py-2 md:hidden" onClick={() => setMenuOpen(false)}>
-            {navItems.map((item) => (
+            {navItems.filter((item) => !item.auth || user).map((item) => (
               <NavLink key={item.to} to={item.to} className={navClass}>
                 {t(item.key)}
               </NavLink>
