@@ -137,3 +137,93 @@ func TestGetPrerequisites(t *testing.T) {
 		newClient(t).expect(http.StatusNotFound, "GET", "/courses/NOPE_1/prerequisites", nil, nil)
 	})
 }
+
+func TestPlanner(t *testing.T) {
+	type plannerResp struct {
+		Eligible []struct {
+			CourseCode       string `json:"course_code"`
+			HasPrerequisites bool   `json:"has_prerequisites"`
+		} `json:"eligible"`
+		Blocked []struct {
+			CourseCode string   `json:"course_code"`
+			Status     string   `json:"status"`
+			Missing    []string `json:"missing"`
+		} `json:"blocked"`
+	}
+	eligibleSet := func(r plannerResp) map[string]bool {
+		m := map[string]bool{}
+		for _, e := range r.Eligible {
+			m[e.CourseCode] = e.HasPrerequisites
+		}
+		return m
+	}
+
+	newClient(t).expect(http.StatusUnauthorized, "GET", "/planner", nil, nil)
+
+	c, _ := registered(t)
+	var r plannerResp
+	c.expect(http.StatusOK, "GET", "/planner", nil, &r)
+	if len(r.Eligible) != 0 || len(r.Blocked) != 0 {
+		t.Errorf("no enrollments should mean an empty planner, got %+v", r)
+	}
+
+	c.expect(http.StatusCreated, "POST", "/enrollments", map[string]string{"program_id": "CSIE_FUND"}, nil)
+	c.expect(http.StatusCreated, "POST", "/enrollments", map[string]string{"program_id": "CSIE_CORE1"}, nil)
+
+	t.Run("fresh student", func(t *testing.T) {
+		c.expect(http.StatusOK, "GET", "/planner", nil, &r)
+		e := eligibleSet(r)
+		_, has101 := e["CSIE_101"]
+		_, has102 := e["CSIE_102"]
+		_, hasCalc2 := e["MATH_102"]
+		if !has101 || has102 || hasCalc2 {
+			t.Errorf("eligible = %v; want CSIE_101 but not CSIE_102 / MATH_102", e)
+		}
+	})
+
+	t.Run("completing a prerequisite unlocks the next course", func(t *testing.T) {
+		c.expect(http.StatusCreated, "POST", "/completions",
+			map[string]string{"course_code": "CSIE_101", "status": "completed"}, nil)
+		c.expect(http.StatusCreated, "POST", "/completions",
+			map[string]string{"course_code": "MATH_101", "status": "in_progress"}, nil)
+		c.expect(http.StatusOK, "GET", "/planner", nil, &r)
+		e := eligibleSet(r)
+		unlocked, has102 := e["CSIE_102"]
+		_, has101 := e["CSIE_101"]
+		_, hasCalc1 := e["MATH_101"]
+		_, hasCalc2 := e["MATH_102"]
+		if !has102 || !unlocked || has101 || hasCalc1 || hasCalc2 {
+			t.Errorf("eligible = %v; want CSIE_102 (unlocked), not done/in-progress courses or MATH_102", e)
+		}
+	})
+
+	t.Run("planned course with unmet prerequisite is blocked", func(t *testing.T) {
+		c.expect(http.StatusCreated, "POST", "/completions",
+			map[string]string{"course_code": "CSIE_203", "status": "planned"}, nil)
+		c.expect(http.StatusOK, "GET", "/planner", nil, &r)
+		if len(r.Blocked) != 1 || r.Blocked[0].CourseCode != "CSIE_203" ||
+			r.Blocked[0].Status != "planned" || fmt.Sprint(r.Blocked[0].Missing) != "[CSIE_202]" {
+			t.Errorf("blocked = %+v", r.Blocked)
+		}
+	})
+
+	t.Run("equivalent course counts as done", func(t *testing.T) {
+		b, _ := registered(t)
+		b.expect(http.StatusCreated, "POST", "/enrollments", map[string]string{"program_id": "BM_TRACK_SCD"}, nil)
+		// BM_E203 has no prerequisites, so only equivalence can exclude it:
+		// it is the Supply Chain twin of BM_E114 (Business Logistics Management)
+		b.expect(http.StatusOK, "GET", "/planner", nil, &r)
+		if _, ok := eligibleSet(r)["BM_E203"]; !ok {
+			t.Fatal("BM_E203 should be eligible before its twin is completed")
+		}
+		b.expect(http.StatusCreated, "POST", "/completions",
+			map[string]string{"course_code": "BM_E114", "status": "completed"}, nil)
+		b.expect(http.StatusOK, "GET", "/planner", nil, &r)
+		if _, ok := eligibleSet(r)["BM_E203"]; ok {
+			t.Error("BM_E203 is effectively completed via BM_E114 and must not be suggested")
+		}
+		if _, ok := eligibleSet(r)["BM_E202"]; !ok {
+			t.Error("BM_E202 has no prerequisites and should be eligible")
+		}
+	})
+}
