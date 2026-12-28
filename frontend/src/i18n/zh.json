@@ -12,7 +12,8 @@
     "register": "註冊",
     "logout": "登出",
     "profile": "個人資料",
-    "language": "EN"
+    "language": "EN",
+    "saved": "收藏"
   },
   "theme": {
     "label": "主題：{{theme}}（點擊切換）",
@@ -169,6 +170,22 @@
     "sharedHint": "同一門課列於多個學程 —— 計算總學分時只算一次。",
     "sharedItem": "{{codes}} · 認列於 {{programs}}",
     "empty": "加入學程以查看畢業檢核。"
+  },
+  "saved": {
+    "title": "收藏",
+    "postsTab": "收藏的文章",
+    "followingTab": "追蹤",
+    "noPosts": "還沒有收藏的文章 —— 在任何文章點「☆ 收藏」。",
+    "noFollows": "你尚未追蹤任何課程 —— 在課程頁點「追蹤」。",
+    "feed": "追蹤課程的最新動態",
+    "noFeed": "追蹤的課程目前沒有新動態。",
+    "courses": "追蹤中的課程",
+    "save": "收藏",
+    "saved": "已收藏",
+    "follow": "追蹤",
+    "following": "追蹤中",
+    "review": "發表了評價",
+    "post": "發表了文章"
   },
   "board": {
     "title": "交流版",
