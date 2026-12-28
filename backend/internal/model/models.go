@@ -17,12 +17,21 @@ type User struct {
 	Email             string    `json:"email"`
 	Username          string    `json:"username"`
 	PasswordHash      string    `json:"-"` // "-" means: never serialize to JSON
-	DisplayName       *string   `json:"display_name"`
+	DisplayName       string    `json:"display_name"`
 	DepartmentID      *string   `json:"department_id"`
 	YearOfStudy       *int      `json:"year_of_study"`
 	PreferredLanguage string    `json:"preferred_language"`
 	CreatedAt         time.Time `json:"created_at"`
 	IsActive          bool      `json:"is_active"`
+}
+
+// Author is the public identity shown next to a post, comment, or review.
+// It is nil in API responses when the item is anonymous, so the frontend
+// never receives the author's identity for anonymous content.
+type Author struct {
+	UserID      int    `json:"user_id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
 }
 
 // =====================
@@ -42,23 +51,25 @@ type Department struct {
 // Program — maps to the "program" table
 // =====================
 // A track within a department — required or elective.
-// required_credits is nullable because some tracks don't have a fixed number.
+// required_credits of 0 means the track has no fixed credit requirement.
 type Program struct {
 	ProgramID       string `json:"program_id"`
 	DepartmentID    string `json:"department_id"`
 	NameEN          string `json:"name_en"`
 	NameZH          string `json:"name_zh"`
-	RequiredCredits *int   `json:"required_credits"`
+	RequiredCredits int    `json:"required_credits"`
 	ProgramType     string `json:"program_type"` // "required" or "elective_track"
 }
 
 // =====================
 // Course — maps to the "course" table
 // =====================
-// An individual course within a program.
+// An individual course within a program. course_id is the surrogate PK
+// used by foreign keys; course_code is the human-readable key used in URLs.
 // typical_year and typical_semester are nullable for elective courses
 // that don't have a fixed slot in the curriculum.
 type Course struct {
+	CourseID        int    `json:"course_id"`
 	CourseCode      string `json:"course_code"`
 	ProgramID       string `json:"program_id"`
 	NameEN          string `json:"name_en"`
@@ -87,9 +98,11 @@ type UserEnrollment struct {
 // =====================
 // Tracks a student's status for each course: completed, in_progress, or planned.
 // UNIQUE(user_id, course_id) — one record per course per student.
+// CourseCode is joined in from the course table for convenience.
 type CourseCompletion struct {
 	CompletionID  int       `json:"completion_id"`
 	UserID        int       `json:"user_id"`
+	CourseID      int       `json:"course_id"`
 	CourseCode    string    `json:"course_code"`
 	SemesterTaken *string   `json:"semester_taken"`
 	Grade         *string   `json:"grade"`
@@ -102,28 +115,39 @@ type CourseCompletion struct {
 // =====================
 // One of the 8 community board categories (e.g., Campus Life, Confessions).
 type Category struct {
-	CategoryID  int    `json:"category_id"`
-	NameEN      string `json:"name_en"`
-	NameZH      string `json:"name_zh"`
-	Description string `json:"description"`
-	SortOrder   int    `json:"sort_order"`
+	CategoryID    int     `json:"category_id"`
+	NameEN        string  `json:"name_en"`
+	NameZH        string  `json:"name_zh"`
+	DescriptionEN *string `json:"description_en"`
+	DescriptionZH *string `json:"description_zh"`
+	Icon          *string `json:"icon"`
 }
 
 // =====================
 // Post — maps to the "post" table
 // =====================
 // A community board post. is_anonymous controls whether the author's
-// identity is revealed in API responses.
+// identity is revealed in API responses: UserID is never serialized,
+// and Author is nil for anonymous posts.
+//
+// Score, CommentCount, UserVote, and IsMine are computed per request.
 type Post struct {
-	PostID      int       `json:"post_id"`
-	UserID      int       `json:"user_id"`
-	CategoryID  int       `json:"category_id"`
-	Title       string    `json:"title"`
-	Body        string    `json:"body"`
-	IsAnonymous bool      `json:"is_anonymous"`
-	IsDeleted   bool      `json:"-"` // internal flag; deleted posts are filtered out
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	PostID       int       `json:"post_id"`
+	UserID       int       `json:"-"`
+	Author       *Author   `json:"author"`
+	CategoryID   int       `json:"category_id"`
+	CourseID     *int      `json:"course_id"`
+	Title        string    `json:"title"`
+	Body         string    `json:"body"`
+	IsAnonymous  bool      `json:"is_anonymous"`
+	Language     string    `json:"language"`
+	IsDeleted    bool      `json:"-"` // internal flag; deleted posts are filtered out
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+	Score        int       `json:"score"`
+	CommentCount int       `json:"comment_count"`
+	UserVote     int       `json:"user_vote"` // -1, 0, or +1 for the current viewer
+	IsMine       bool      `json:"is_mine"`
 }
 
 // =====================
@@ -131,33 +155,53 @@ type Post struct {
 // =====================
 // Threaded reply on a post. parent_comment_id is a self-referencing FK
 // that points back to comment.comment_id for nested replies.
+//
+// Deleted comments are still returned (with Body blanked) when they have
+// replies, so the thread structure is preserved.
 type Comment struct {
 	CommentID       int       `json:"comment_id"`
 	PostID          int       `json:"post_id"`
-	UserID          int       `json:"user_id"`
+	UserID          int       `json:"-"`
+	Author          *Author   `json:"author"`
 	ParentCommentID *int      `json:"parent_comment_id"` // nil = top-level comment
 	Body            string    `json:"body"`
 	IsAnonymous     bool      `json:"is_anonymous"`
-	IsDeleted       bool      `json:"-"`
+	IsDeleted       bool      `json:"is_deleted"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
+	Score           int       `json:"score"`
+	UserVote        int       `json:"user_vote"`
+	IsMine          bool      `json:"is_mine"`
 }
 
 // =====================
 // CourseReview — maps to the "course_review" table
 // =====================
 // Structured review with three separate 1-5 ratings.
-// UNIQUE(course_code, user_id) — one review per course per student.
+// UNIQUE(user_id, course_id) — one review per course per student.
 type CourseReview struct {
-	ReviewID         int       `json:"review_id"`
-	CourseCode       string    `json:"course_code"`
-	UserID           int       `json:"user_id"`
-	RatingOverall    int       `json:"rating_overall"`
-	RatingDifficulty int       `json:"rating_difficulty"`
-	RatingWorkload   int       `json:"rating_workload"`
-	ReviewText       *string   `json:"review_text"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	ReviewID      int       `json:"review_id"`
+	CourseID      int       `json:"course_id"`
+	CourseCode    string    `json:"course_code"`
+	UserID        int       `json:"-"`
+	Author        *Author   `json:"author"`
+	Rating        int       `json:"rating"`
+	Difficulty    int       `json:"difficulty"`
+	Workload      int       `json:"workload"`
+	Body          *string   `json:"body"`
+	IsAnonymous   bool      `json:"is_anonymous"`
+	SemesterTaken *string   `json:"semester_taken"`
+	GradeReceived *string   `json:"grade_received"`
+	CreatedAt     time.Time `json:"created_at"`
+	IsMine        bool      `json:"is_mine"`
+}
+
+// ReviewSummary aggregates all reviews of one course (computed, never stored).
+type ReviewSummary struct {
+	ReviewCount   int      `json:"review_count"`
+	AvgRating     *float64 `json:"avg_rating"` // nil when there are no reviews
+	AvgDifficulty *float64 `json:"avg_difficulty"`
+	AvgWorkload   *float64 `json:"avg_workload"`
 }
 
 // =====================
@@ -167,27 +211,29 @@ type CourseReview struct {
 // and target_id references the respective table's PK.
 // UNIQUE(user_id, target_type, target_id) — one vote per target per user.
 type Vote struct {
-	VoteID     int    `json:"vote_id"`
-	UserID     int    `json:"user_id"`
-	TargetType string `json:"target_type"` // "post" or "comment"
-	TargetID   int    `json:"target_id"`
-	Value      int    `json:"value"` // +1 (upvote) or -1 (downvote)
+	VoteID     int       `json:"vote_id"`
+	UserID     int       `json:"user_id"`
+	TargetType string    `json:"target_type"` // "post" or "comment"
+	TargetID   int       `json:"target_id"`
+	Value      int       `json:"value"` // vote_value column: +1 (upvote) or -1 (downvote)
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 // =====================
 // Report — maps to the "report" table
 // =====================
-// Moderation report against a post or comment. Uses the same polymorphic
-// pattern as Vote (target_type + target_id).
+// Moderation report against a post, comment, or review. Uses the same
+// polymorphic pattern as Vote (target_type + target_id).
 type Report struct {
-	ReportID   int       `json:"report_id"`
-	UserID     int       `json:"user_id"`
-	TargetType string    `json:"target_type"`
-	TargetID   int       `json:"target_id"`
-	Reason     string    `json:"reason"` // "spam", "harassment", etc.
-	Details    *string   `json:"details"`
-	Status     string    `json:"status"` // "pending", "reviewed", "dismissed"
-	CreatedAt  time.Time `json:"created_at"`
+	ReportID    int        `json:"report_id"`
+	ReporterID  int        `json:"reporter_id"`
+	TargetType  string     `json:"target_type"`
+	TargetID    int        `json:"target_id"`
+	Reason      string     `json:"reason"` // "spam", "harassment", etc.
+	Description *string    `json:"description"`
+	Status      string     `json:"status"` // "pending", "reviewed", "resolved", "dismissed"
+	CreatedAt   time.Time  `json:"created_at"`
+	ResolvedAt  *time.Time `json:"resolved_at"`
 }
 
 // =====================
@@ -196,23 +242,34 @@ type Report struct {
 
 // ProgramProgress is computed at query time, never stored.
 // It aggregates CourseCompletion records for a given enrollment.
+//
+// TargetCredits is the program's required_credits when set, otherwise the
+// sum of all course credits in the program; ProgressPercent is measured
+// against it and capped at 100.
 type ProgramProgress struct {
-	ProgramID        string  `json:"program_id"`
-	ProgramNameEN    string  `json:"program_name_en"`
-	ProgramNameZH    string  `json:"program_name_zh"`
-	TotalCourses     int     `json:"total_courses"`
-	CompletedCourses int     `json:"completed_courses"`
-	TotalCredits     int     `json:"total_credits"`
-	EarnedCredits    int     `json:"earned_credits"`
-	ProgressPercent  float64 `json:"progress_percent"` // 0.0 to 100.0
+	EnrollmentID      int     `json:"enrollment_id"`
+	ProgramID         string  `json:"program_id"`
+	ProgramNameEN     string  `json:"program_name_en"`
+	ProgramNameZH     string  `json:"program_name_zh"`
+	TotalCourses      int     `json:"total_courses"`
+	CompletedCourses  int     `json:"completed_courses"`
+	InProgressCourses int     `json:"in_progress_courses"`
+	PlannedCourses    int     `json:"planned_courses"`
+	TotalCredits      int     `json:"total_credits"`
+	EarnedCredits     int     `json:"earned_credits"`
+	TargetCredits     int     `json:"target_credits"`
+	RemainingCredits  int     `json:"remaining_credits"`
+	ProgressPercent   float64 `json:"progress_percent"` // 0.0 to 100.0
 }
 
 // RegisterRequest is the JSON body for POST /auth/register
 type RegisterRequest struct {
-	Email       string `json:"email"`
-	Username    string `json:"username"`
-	Password    string `json:"password"`
-	DisplayName string `json:"display_name"`
+	Email        string  `json:"email"`
+	Username     string  `json:"username"`
+	Password     string  `json:"password"`
+	DisplayName  string  `json:"display_name"`
+	DepartmentID *string `json:"department_id"`
+	YearOfStudy  *int    `json:"year_of_study"`
 }
 
 // LoginRequest is the JSON body for POST /auth/login
