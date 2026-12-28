@@ -42,6 +42,7 @@ A bilingual (English / 中文) campus community platform for National Dong Hwa U
 ### 💬 Community Board
 - **6 categories**: Campus Life, Hualien Tips, Q&A, Confessions, Academics, Housing
 - Per-post and per-comment **anonymity toggle** — choose visibility each time you post
+- **Markdown** in posts and comments (GFM tables, task lists, code) with a Write / Preview editor — raw HTML is never rendered
 - Threaded replies (self-referencing comment → parent_comment)
 - Upvote / downvote system (one vote per user per target; voting the other way flips it)
 - Report system for moderation (spam, harassment, misinformation, etc.)
@@ -56,6 +57,7 @@ A bilingual (English / 中文) campus community platform for National Dong Hwa U
 ### 🌐 Bilingual Interface
 - Full EN/ZH toggle — interface, course names, category names, everything
 - Language preference stored per user
+- **Dark mode**: System / Light / Dark toggle, remembered per browser, applied before first paint (no flash)
 - All seed data bilingual from day one
 
 ### 🔒 Security
