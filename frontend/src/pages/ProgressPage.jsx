@@ -7,6 +7,7 @@ import { useAuth } from '../utils/AuthContext'
 import { localized } from '../i18n'
 import { effectiveStatus } from '../utils/progress'
 import PlannerCard from '../components/PlannerCard'
+import AuditPanel from '../components/AuditPanel'
 import { Empty, ErrorBox, Loading, LoginPrompt, PageTitle } from '../components/ui'
 
 const STATUSES = ['completed', 'in_progress', 'planned']
@@ -38,6 +39,9 @@ function Dashboard() {
   const enrollments = useAsync(() => api.enrollments(), [])
   const completions = useAsync(() => api.completions(), [])
   const planner = useAsync(() => api.planner(), [])
+  const [tab, setTab] = useState('overview')
+  // Fetched each time the audit tab is opened, so it reflects recent edits
+  const audit = useAsync(() => (tab === 'audit' ? api.audit() : Promise.resolve(null)), [tab])
 
   // course_code → completion record, shared by every program card
   const byCode = useMemo(
@@ -54,23 +58,45 @@ function Dashboard() {
 
   return (
     <div>
-      <PageTitle>{t('progress.title')}</PageTitle>
-      <ErrorBox error={enrollments.error || completions.error} onRetry={refresh} />
+      <PageTitle
+        actions={
+          <div className="flex gap-1 rounded-lg bg-surface p-1 ring-1 ring-slate-200" role="tablist">
+            {[['overview', t('audit.overviewTab')], ['audit', t('audit.tab')]].map(([id, label]) => (
+              <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+                className={`rounded-md px-3 py-1.5 text-sm ${tab === id ? 'bg-brand-700 text-white' : 'text-slate-600'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        }
+      >
+        {t('progress.title')}
+      </PageTitle>
+      <ErrorBox
+        error={enrollments.error || completions.error || audit.error}
+        onRetry={tab === 'audit' ? audit.reload : refresh}
+      />
 
-      <EnrollForm enrolled={enrollments.data || []} onEnrolled={refresh} />
-
-      <PlannerCard planner={planner.data} hasEnrollments={(enrollments.data?.length || 0) > 0} />
-
-      {enrollments.loading && !enrollments.data ? (
-        <Loading />
-      ) : enrollments.data?.length === 0 ? (
-        <Empty>{t('progress.noEnrollments')}</Empty>
+      {tab === 'audit' ? (
+        audit.loading ? <Loading /> : <AuditPanel audit={audit.data} />
       ) : (
-        <div className="space-y-4">
-          {enrollments.data?.map((e) => (
-            <EnrollmentCard key={e.enrollment_id} enrollment={e} byCode={byCode} onChange={refresh} />
-          ))}
-        </div>
+        <>
+          <EnrollForm enrolled={enrollments.data || []} onEnrolled={refresh} />
+
+          <PlannerCard planner={planner.data} hasEnrollments={(enrollments.data?.length || 0) > 0} />
+
+          {enrollments.loading && !enrollments.data ? (
+            <Loading />
+          ) : enrollments.data?.length === 0 ? (
+            <Empty>{t('progress.noEnrollments')}</Empty>
+          ) : (
+            <div className="space-y-4">
+              {enrollments.data?.map((e) => (
+                <EnrollmentCard key={e.enrollment_id} enrollment={e} byCode={byCode} onChange={refresh} />
+              ))}
+            </div>
+          )}
+        </>
       )}
     </div>
   )

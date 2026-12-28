@@ -154,6 +154,22 @@
     "blocked": "先修提醒",
     "blockedItem": "{{course}} 目前為「{{status}}」，但尚需先修 {{missing}}"
   },
+  "audit": {
+    "tab": "畢業檢核",
+    "overviewTab": "總覽",
+    "summary": "已完成 {{complete}} / {{programs}} 個學程 · 不重複已修 {{credits}} 學分",
+    "complete": "已完成",
+    "incomplete": "未完成",
+    "creditsShort": "尚需 {{count}} 學分",
+    "creditsDone": "學分已達標",
+    "missingRequired": "尚未修畢的必修課程",
+    "noMissing": "必修課程皆已修畢",
+    "inProgress": "目前修課中",
+    "shared": "多個學程共同認列的課程",
+    "sharedHint": "同一門課列於多個學程 —— 計算總學分時只算一次。",
+    "sharedItem": "{{codes}} · 認列於 {{programs}}",
+    "empty": "加入學程以查看畢業檢核。"
+  },
   "board": {
     "title": "交流版",
     "newPost": "發表文章",
