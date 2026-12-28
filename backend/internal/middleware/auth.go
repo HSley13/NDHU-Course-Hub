@@ -2,11 +2,11 @@
 // This file implements JWT authentication.
 //
 // How JWT auth works in this app:
-//   1. User logs in → backend creates a JWT containing user_id
-//   2. JWT is sent back in an HTTP-only cookie (not localStorage — safer against XSS)
-//   3. On every request, this middleware reads the cookie, validates the JWT,
-//      and stashes the user_id into the request context
-//   4. Handlers retrieve the user_id from context to know who's making the request
+//  1. User logs in → backend creates a JWT containing user_id
+//  2. JWT is sent back in an HTTP-only cookie (not localStorage — safer against XSS)
+//  3. On every request, this middleware reads the cookie, validates the JWT,
+//     and stashes the user_id into the request context
+//  4. Handlers retrieve the user_id from context to know who's making the request
 package middleware
 
 import (
@@ -108,8 +108,8 @@ func SetTokenCookie(w http.ResponseWriter, token string, expiry time.Duration) {
 		Name:     "token",
 		Value:    token,
 		Path:     "/",
-		HttpOnly: true,                // Can't be accessed by JavaScript
-		Secure:   false,               // Set to true in production with HTTPS
+		HttpOnly: true,  // Can't be accessed by JavaScript
+		Secure:   false, // Set to true in production with HTTPS
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   int(expiry.Seconds()),
 	})

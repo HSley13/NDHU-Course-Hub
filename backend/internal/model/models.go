@@ -197,13 +197,13 @@ type Report struct {
 // ProgramProgress is computed at query time, never stored.
 // It aggregates CourseCompletion records for a given enrollment.
 type ProgramProgress struct {
-	ProgramID        string `json:"program_id"`
-	ProgramNameEN    string `json:"program_name_en"`
-	ProgramNameZH    string `json:"program_name_zh"`
-	TotalCourses     int    `json:"total_courses"`
-	CompletedCourses int    `json:"completed_courses"`
-	TotalCredits     int    `json:"total_credits"`
-	EarnedCredits    int    `json:"earned_credits"`
+	ProgramID        string  `json:"program_id"`
+	ProgramNameEN    string  `json:"program_name_en"`
+	ProgramNameZH    string  `json:"program_name_zh"`
+	TotalCourses     int     `json:"total_courses"`
+	CompletedCourses int     `json:"completed_courses"`
+	TotalCredits     int     `json:"total_credits"`
+	EarnedCredits    int     `json:"earned_credits"`
 	ProgressPercent  float64 `json:"progress_percent"` // 0.0 to 100.0
 }
 

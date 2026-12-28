@@ -14,7 +14,7 @@ import (
 // Every field comes from an environment variable.
 type Config struct {
 	Port        string
-	Env         string        // "development" or "production"
+	Env         string // "development" or "production"
 	DB          DatabaseConfig
 	JWTSecret   string
 	JWTExpiry   time.Duration

@@ -21,9 +21,9 @@ type bucket struct {
 
 // RateLimiter holds the shared state for rate limiting.
 type RateLimiter struct {
-	buckets    sync.Map // map[string]*bucket — keyed by IP
-	rate       float64  // tokens added per second
-	maxTokens  float64  // max tokens a bucket can hold
+	buckets         sync.Map // map[string]*bucket — keyed by IP
+	rate            float64  // tokens added per second
+	maxTokens       float64  // max tokens a bucket can hold
 	cleanupInterval time.Duration
 }
 

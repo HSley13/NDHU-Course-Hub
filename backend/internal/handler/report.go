@@ -1,8 +1,9 @@
 // Content moderation report handlers.
 //
 // Same polymorphic pattern as votes:
-//   target_type  = 'post' | 'comment' | 'review'
-//   target_id    = the ID of the target row
+//
+//	target_type  = 'post' | 'comment' | 'review'
+//	target_id    = the ID of the target row
 //
 // Reports help surface problematic content for moderation.
 // A user can report a target only once (unique constraint).

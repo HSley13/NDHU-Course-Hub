@@ -1,16 +1,17 @@
 // Entry point for the NDHU Student Hub backend.
 //
 // What happens on startup:
-//   1. Load config from environment variables (or .env file)
-//   2. Connect to PostgreSQL and verify the connection
-//   3. Build the chi router with all routes and middleware
-//   4. Start the HTTP server with graceful shutdown
+//  1. Load config from environment variables (or .env file)
+//  2. Connect to PostgreSQL and verify the connection
+//  3. Build the chi router with all routes and middleware
+//  4. Start the HTTP server with graceful shutdown
 //
 // Graceful shutdown:
-//   When the process receives SIGINT or SIGTERM (e.g., Ctrl+C or
-//   Docker stop), it stops accepting new connections, waits for
-//   in-flight requests to finish (up to 10 seconds), then exits.
-//   This prevents dropped requests during deploys or restarts.
+//
+//	When the process receives SIGINT or SIGTERM (e.g., Ctrl+C or
+//	Docker stop), it stops accepting new connections, waits for
+//	in-flight requests to finish (up to 10 seconds), then exits.
+//	This prevents dropped requests during deploys or restarts.
 package main
 
 import (

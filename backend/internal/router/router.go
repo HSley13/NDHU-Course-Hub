@@ -1,33 +1,34 @@
 // Router wires every handler to its HTTP route using chi.
 //
 // Route structure:
-//   /api/v1/
-//     auth/          — register, login, logout, me
-//     departments/   — browse departments, programs, courses
-//     enrollments/   — academic progress enrollment
-//     completions/   — course completion tracking
-//     categories/    — community board categories
-//     posts/         — community posts + comments
-//     comments/      — edit/delete comments
-//     courses/{code}/reviews — course reviews
-//     reviews/       — edit/delete reviews
-//     votes/         — polymorphic upvote/downvote
-//     reports/       — content moderation
+//
+//	/api/v1/
+//	  auth/          — register, login, logout, me
+//	  departments/   — browse departments, programs, courses
+//	  enrollments/   — academic progress enrollment
+//	  completions/   — course completion tracking
+//	  categories/    — community board categories
+//	  posts/         — community posts + comments
+//	  comments/      — edit/delete comments
+//	  courses/{code}/reviews — course reviews
+//	  reviews/       — edit/delete reviews
+//	  votes/         — polymorphic upvote/downvote
+//	  reports/       — content moderation
 //
 // Middleware layers:
-//   1. CORS — allows the React frontend to call the API
-//   2. Rate limiter — per-IP throttle on auth endpoints
-//   3. JWT auth — protects routes that need a logged-in user
+//  1. CORS — allows the React frontend to call the API
+//  2. Rate limiter — per-IP throttle on auth endpoints
+//  3. JWT auth — protects routes that need a logged-in user
 package router
 
 import (
 	"net/http"
 
+	"github.com/HSley13/ndhu-student-hub/internal/handler"
+	"github.com/HSley13/ndhu-student-hub/internal/middleware"
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
-	"github.com/HSley13/ndhu-student-hub/internal/handler"
-	"github.com/HSley13/ndhu-student-hub/internal/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

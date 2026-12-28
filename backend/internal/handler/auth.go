@@ -1,16 +1,16 @@
 // Auth handlers — registration, login, logout, and "who am I".
 //
 // Registration flow:
-//   1. Validate email ends with @gms.ndhu.edu.tw
-//   2. Hash password with bcrypt
-//   3. INSERT into users table
-//   4. Return the created user (without password hash)
+//  1. Validate email ends with @gms.ndhu.edu.tw
+//  2. Hash password with bcrypt
+//  3. INSERT into users table
+//  4. Return the created user (without password hash)
 //
 // Login flow:
-//   1. Look up user by email
-//   2. Compare password against bcrypt hash
-//   3. Generate JWT
-//   4. Set JWT in HTTP-only cookie
+//  1. Look up user by email
+//  2. Compare password against bcrypt hash
+//  3. Generate JWT
+//  4. Set JWT in HTTP-only cookie
 package handler
 
 import (

@@ -1,8 +1,9 @@
 // Polymorphic vote handlers — upvote/downvote on posts, comments, and reviews.
 //
 // The vote table uses a polymorphic pattern:
-//   target_type  = 'post' | 'comment' | 'review'
-//   target_id    = the ID of the target row
+//
+//	target_type  = 'post' | 'comment' | 'review'
+//	target_id    = the ID of the target row
 //
 // This avoids creating separate vote tables for each target type
 // (post_vote, comment_vote, review_vote). The unique constraint
@@ -81,9 +82,9 @@ func (h *VoteHandler) CastVote(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			respondJSON(w, http.StatusOK, map[string]interface{}{
-				"message":  "vote removed",
-				"vote_id":  nil,
-				"value":    0,
+				"message": "vote removed",
+				"vote_id": nil,
+				"value":   0,
 			})
 			return
 		}
@@ -100,9 +101,9 @@ func (h *VoteHandler) CastVote(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		respondJSON(w, http.StatusOK, map[string]interface{}{
-			"message":  "vote flipped",
-			"vote_id":  existingVoteID,
-			"value":    req.Value,
+			"message": "vote flipped",
+			"vote_id": existingVoteID,
+			"value":   req.Value,
 		})
 		return
 	}
@@ -123,9 +124,9 @@ func (h *VoteHandler) CastVote(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondJSON(w, http.StatusCreated, map[string]interface{}{
-		"message":  "vote cast",
-		"vote_id":  voteID,
-		"value":    req.Value,
+		"message": "vote cast",
+		"vote_id": voteID,
+		"value":   req.Value,
 	})
 }
 
@@ -133,7 +134,9 @@ func (h *VoteHandler) CastVote(w http.ResponseWriter, r *http.Request) {
 // GET /api/v1/votes?target_type=post&target_id=42
 //
 // Returns:
-//   { "upvotes": 10, "downvotes": 3, "net_score": 7, "user_vote": 1 }
+//
+//	{ "upvotes": 10, "downvotes": 3, "net_score": 7, "user_vote": 1 }
+//
 // user_vote is 0 if the user hasn't voted (or isn't logged in).
 func (h *VoteHandler) GetVoteSummary(w http.ResponseWriter, r *http.Request) {
 	targetType := r.URL.Query().Get("target_type")
@@ -175,9 +178,9 @@ func (h *VoteHandler) GetVoteSummary(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondJSON(w, http.StatusOK, map[string]interface{}{
-		"upvotes":    upvotes,
-		"downvotes":  downvotes,
-		"net_score":  upvotes - downvotes,
-		"user_vote":  userVote,
+		"upvotes":   upvotes,
+		"downvotes": downvotes,
+		"net_score": upvotes - downvotes,
+		"user_vote": userVote,
 	})
 }

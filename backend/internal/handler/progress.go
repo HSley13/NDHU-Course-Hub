@@ -1,9 +1,9 @@
 // Academic progress handlers — enrollment and course completion tracking.
 //
 // This is the core "academic tracker" feature:
-//   1. Student enrolls in a program (e.g., CSIE Fundamental)
-//   2. Student marks courses as completed / in_progress / planned
-//   3. Progress endpoint computes credits earned vs total — NEVER stored
+//  1. Student enrolls in a program (e.g., CSIE Fundamental)
+//  2. Student marks courses as completed / in_progress / planned
+//  3. Progress endpoint computes credits earned vs total — NEVER stored
 //
 // Why compute progress at query time instead of storing it?
 //   - Avoids update anomalies: if a course's credits change or a completion
@@ -17,9 +17,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/HSley13/ndhu-student-hub/internal/middleware"
 	"github.com/HSley13/ndhu-student-hub/internal/model"
+	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
