@@ -1,0 +1,151 @@
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { api } from '../utils/api'
+import { useAsync } from '../utils/useAsync'
+import { useAuth } from '../utils/AuthContext'
+import { localized } from '../i18n'
+import { Empty, ErrorBox, Loading, PageTitle, TimeAgo } from '../components/ui'
+import VoteButtons from '../components/VoteButtons'
+
+export default function BoardPage() {
+  const { t } = useTranslation()
+  const { user } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const category = params.get('category_id') || ''
+  const sort = params.get('sort') || 'new'
+  const q = params.get('q') || ''
+
+  const categories = useAsync(() => api.categories(), [])
+  const [search, setSearch] = useState(q)
+  const [page, setPage] = useState(1)
+  const [posts, setPosts] = useState([])
+  const [hasMore, setHasMore] = useState(false)
+
+  const update = (patch) => {
+    const next = { category_id: category, sort, q, ...patch }
+    setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v && v !== 'new')), { replace: true })
+  }
+
+  // Debounce the search box into the URL
+  useEffect(() => {
+    const id = setTimeout(() => search !== q && update({ q: search }), 300)
+    return () => clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search])
+
+  // Filters changed → back to page 1
+  useEffect(() => setPage(1), [category, sort, q])
+
+  const result = useAsync(
+    () => api.posts({ category_id: category, sort, q, page }),
+    [category, sort, q, page],
+  )
+
+  // Accumulate pages for "load more"
+  useEffect(() => {
+    if (!result.data) return
+    setPosts((prev) => (page === 1 ? result.data.posts : [...prev, ...result.data.posts]))
+    setHasMore(result.data.has_more)
+  }, [result.data, page])
+
+  const categoryById = Object.fromEntries((categories.data || []).map((c) => [c.category_id, c]))
+
+  const chip = (active) =>
+    `w-full rounded-lg px-3 py-2 text-left text-sm transition ${
+      active ? 'bg-brand-50 font-medium text-brand-800' : 'text-slate-600 hover:bg-slate-100'
+    }`
+
+  return (
+    <div>
+      <PageTitle actions={user && <Link to="/board/new" className="btn-primary">+ {t('board.newPost')}</Link>}>
+        {t('board.title')}
+      </PageTitle>
+
+      <div className="grid gap-6 md:grid-cols-[220px_1fr]">
+        <aside>
+          <nav className="card flex gap-1 overflow-x-auto p-2 md:flex-col" aria-label={t('board.category')}>
+            <button className={chip(!category)} onClick={() => update({ category_id: '' })}>{t('board.allCategories')}</button>
+            {categories.data?.map((c) => (
+              <button key={c.category_id} className={chip(category === String(c.category_id))}
+                title={localized(c, 'description')} onClick={() => update({ category_id: String(c.category_id) })}>
+                {localized(c, 'name')}
+              </button>
+            ))}
+          </nav>
+        </aside>
+
+        <section>
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+            <input type="search" className="input flex-1" placeholder={t('board.searchPlaceholder')}
+              aria-label={t('common.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+            <div className="flex gap-1 rounded-lg bg-white p-1 ring-1 ring-slate-200">
+              {['new', 'top'].map((s) => (
+                <button key={s} onClick={() => update({ sort: s })}
+                  className={`rounded-md px-3 py-1.5 text-sm ${sort === s ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>
+                  {s === 'new' ? t('board.sortNew') : t('board.sortTop')}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <ErrorBox error={result.error} onRetry={result.reload} />
+          {result.loading && page === 1 ? (
+            <Loading />
+          ) : posts.length === 0 ? (
+            <Empty>{t('board.empty')}</Empty>
+          ) : (
+            <ul className="space-y-3">
+              {posts.map((p) => (
+                <li key={p.post_id}>
+                  <PostCard post={p} category={categoryById[p.category_id]} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {hasMore && (
+            <div className="mt-4 text-center">
+              <button className="btn-secondary" disabled={result.loading} onClick={() => setPage((n) => n + 1)}>
+                {result.loading ? t('common.loading') : t('common.loadMore')}
+              </button>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}
+
+export function PostMeta({ post, category }) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+      {category && <span className="chip bg-brand-50 text-brand-700">{localized(category, 'name')}</span>}
+      {post.course_code && (
+        <Link to={`/courses/${post.course_code}`} className="chip bg-slate-100 font-mono text-slate-600 hover:bg-slate-200">
+          {post.course_code}
+        </Link>
+      )}
+      <span className="font-medium text-slate-600">{post.author?.display_name || t('common.anonymous')}</span>
+      <span>·</span>
+      <TimeAgo date={post.created_at} />
+    </div>
+  )
+}
+
+function PostCard({ post, category }) {
+  const { t } = useTranslation()
+  return (
+    <article className="card flex gap-3 transition hover:border-slate-300">
+      <VoteButtons vertical targetType="post" targetId={post.post_id} score={post.score} userVote={post.user_vote} />
+      <div className="min-w-0 flex-1">
+        <PostMeta post={post} category={category} />
+        <Link to={`/board/${post.post_id}`} className="mt-1 block">
+          <h2 className="font-semibold text-slate-900 hover:text-brand-700">{post.title}</h2>
+          <p className="mt-1 line-clamp-2 text-sm text-slate-600">{post.body}</p>
+        </Link>
+        <p className="mt-2 text-xs text-slate-500">{t('board.comments', { count: post.comment_count })}</p>
+      </div>
+    </article>
+  )
+}

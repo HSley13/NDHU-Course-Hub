@@ -7,6 +7,7 @@ import RegisterPage from './pages/RegisterPage'
 import CoursesPage from './pages/CoursesPage'
 import CourseDetailPage from './pages/CourseDetailPage'
 import ProgressPage from './pages/ProgressPage'
+import BoardPage from './pages/BoardPage'
 
 function NotFound() {
   const { t } = useTranslation()
@@ -20,6 +21,7 @@ export default function App() {
         <Route path="/courses" element={<CoursesPage />} />
         <Route path="/courses/:code" element={<CourseDetailPage />} />
         <Route path="/progress" element={<ProgressPage />} />
+        <Route path="/board" element={<BoardPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="*" element={<NotFound />} />
