@@ -5,7 +5,10 @@
 
 services:
   db:
-    image: postgres:16-alpine
+    # Debian (glibc) image rather than alpine (musl): search relies on
+    # pg_trgm treating Chinese characters as word characters, which follows
+    # the C library's locale data. Matches the PostgreSQL used in the tests.
+    image: postgres:16
     container_name: ndhu-db
     restart: unless-stopped
     environment:

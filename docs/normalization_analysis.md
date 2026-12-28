@@ -311,6 +311,19 @@ None of these non-key attributes depend on each other — `grade` doesn't determ
 | course_completion ★| ✓   | ✓   | ✓   | ✓    | 2 candidate keys, derived fields NOT stored |
 | course_prerequisite| ✓   | ✓   | ✓   | ✓    | all-key, acyclic by trigger |
 
+### Search indexes and normal form
+
+Post search uses a full-text **expression index** on
+`setweight(to_tsvector('english', title), 'A') || setweight(to_tsvector('english', body), 'B')`
+instead of a stored `search_vector` column. A stored column would be derived
+from `title` and `body` (post_id → title, body → search_vector — a transitive
+dependency, violating 3NF) and could drift if not kept in sync. The expression
+index gives the same query speed while `post` keeps only base attributes. The
+trigram indexes (`pg_trgm`) are likewise pure access structures and add no
+attributes, so all normal-form verdicts above are unchanged.
+
+---
+
 ### 13. course_prerequisite
 
 **Attributes:** course_id, prereq_course_id

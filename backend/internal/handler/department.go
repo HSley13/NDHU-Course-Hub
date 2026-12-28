@@ -222,8 +222,8 @@ func (h *DepartmentHandler) ListProgramCourses(w http.ResponseWriter, r *http.Re
 // ListCourses returns courses with optional filters.
 // GET /api/v1/courses?department_id=CSIE&program_id=X&year=Y&semester=Z&required=true&q=data
 //
-// q matches the course code or either the English or Chinese name
-// (case-insensitive substring).
+// q matches the course code or either name as a case-insensitive substring,
+// or the English name fuzzily (typos are tolerated).
 func (h *DepartmentHandler) ListCourses(w http.ResponseWriter, r *http.Request) {
 	query := `SELECT ` + courseColumns + `
 	          FROM course c
@@ -268,14 +268,17 @@ func (h *DepartmentHandler) ListCourses(w http.ResponseWriter, r *http.Request) 
 		addFilter(`c.required_in_track =`, b)
 	}
 	if q := strings.TrimSpace(params.Get("q")); q != "" {
-		// One placeholder, three columns; ILIKE wildcards in q are escaped
-		// so user input is matched literally.
-		escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
-		query += ` AND (c.course_code ILIKE $` + itoa(argIdx) +
-			` OR c.name_en ILIKE $` + itoa(argIdx) +
-			` OR c.name_zh ILIKE $` + itoa(argIdx) + `)`
-		args = append(args, "%"+escaped+"%")
-		argIdx++
+		// Substring match on code or either name (ILIKE wildcards in q are
+		// escaped so input is literal), or a fuzzy English-name match via
+		// trigram word similarity, so "algoritm" still finds "Algorithm
+		// Design and Analysis". All three use idx_course_search_trgm.
+		patIdx, qIdx := itoa(argIdx), itoa(argIdx+1)
+		query += ` AND (c.course_code ILIKE $` + patIdx +
+			` OR c.name_en ILIKE $` + patIdx +
+			` OR c.name_zh ILIKE $` + patIdx +
+			` OR $` + qIdx + ` <% c.name_en)`
+		args = append(args, "%"+escapeLike(q)+"%", q)
+		argIdx += 2
 	}
 
 	query += ` ORDER BY c.program_id, c.typical_year NULLS LAST, c.typical_semester NULLS LAST, c.course_code`

@@ -8,13 +8,14 @@ import { localized } from '../i18n'
 import { Empty, ErrorBox, Loading, PageTitle, TimeAgo } from '../components/ui'
 import VoteButtons from '../components/VoteButtons'
 import { markdownExcerpt } from '../utils/markdown'
+import Highlight from '../components/Highlight'
 
 export default function BoardPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
   const [params, setParams] = useSearchParams()
   const category = params.get('category_id') || ''
-  const sort = params.get('sort') || 'new'
+  const sortParam = params.get('sort') || ''
   const q = params.get('q') || ''
 
   const categories = useAsync(() => api.categories(), [])
@@ -23,9 +24,15 @@ export default function BoardPage() {
   const [posts, setPosts] = useState([])
   const [hasMore, setHasMore] = useState(false)
 
+  // While searching, relevance is the default and an extra option
+  const sortOptions = q ? ['relevance', 'new', 'top'] : ['new', 'top']
+  const sort = sortOptions.includes(sortParam) ? sortParam : sortOptions[0]
+  const sortLabels = { relevance: t('board.sortRelevance'), new: t('board.sortNew'), top: t('board.sortTop') }
+
+  // Only an explicitly chosen sort is kept in the URL
   const update = (patch) => {
-    const next = { category_id: category, sort, q, ...patch }
-    setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v && v !== 'new')), { replace: true })
+    const next = { category_id: category, sort: sortParam, q, ...patch }
+    setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v)), { replace: true })
   }
 
   // Debounce the search box into the URL
@@ -81,10 +88,10 @@ export default function BoardPage() {
             <input type="search" className="input flex-1" placeholder={t('board.searchPlaceholder')}
               aria-label={t('common.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
             <div className="flex gap-1 rounded-lg bg-surface p-1 ring-1 ring-slate-200">
-              {['new', 'top'].map((s) => (
+              {sortOptions.map((s) => (
                 <button key={s} onClick={() => update({ sort: s })}
                   className={`rounded-md px-3 py-1.5 text-sm ${sort === s ? 'bg-brand-700 text-white' : 'text-slate-600'}`}>
-                  {s === 'new' ? t('board.sortNew') : t('board.sortTop')}
+                  {sortLabels[s]}
                 </button>
               ))}
             </div>
@@ -99,7 +106,7 @@ export default function BoardPage() {
             <ul className="space-y-3">
               {posts.map((p) => (
                 <li key={p.post_id}>
-                  <PostCard post={p} category={categoryById[p.category_id]} />
+                  <PostCard post={p} category={categoryById[p.category_id]} query={q} />
                 </li>
               ))}
             </ul>
@@ -134,7 +141,7 @@ export function PostMeta({ post, category }) {
   )
 }
 
-function PostCard({ post, category }) {
+function PostCard({ post, category, query }) {
   const { t } = useTranslation()
   return (
     <article className="card flex gap-3 transition hover:border-slate-300">
@@ -142,8 +149,10 @@ function PostCard({ post, category }) {
       <div className="min-w-0 flex-1">
         <PostMeta post={post} category={category} />
         <Link to={`/board/${post.post_id}`} className="mt-1 block">
-          <h2 className="font-semibold text-slate-900 hover:text-accent">{post.title}</h2>
-          <p className="mt-1 line-clamp-2 text-sm text-slate-600">{markdownExcerpt(post.body)}</p>
+          <h2 className="font-semibold text-slate-900 hover:text-accent"><Highlight text={post.title} query={query} /></h2>
+          <p className="mt-1 line-clamp-2 text-sm text-slate-600">
+            <Highlight text={markdownExcerpt(post.body)} query={query} />
+          </p>
         </Link>
         <p className="mt-2 text-xs text-slate-500">{t('board.comments', { count: post.comment_count })}</p>
       </div>

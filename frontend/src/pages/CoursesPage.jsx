@@ -5,6 +5,7 @@ import { api } from '../utils/api'
 import { useAsync } from '../utils/useAsync'
 import { localized, otherLang } from '../i18n'
 import { Empty, ErrorBox, Loading, PageTitle } from '../components/ui'
+import Highlight from '../components/Highlight'
 
 const FILTERS = ['department_id', 'program_id', 'year', 'semester', 'required', 'q']
 
@@ -121,7 +122,8 @@ export default function CoursesPage() {
           <p className="mb-3 text-sm text-slate-500">{t('courses.count', { count: courses.data?.length || 0 })}</p>
           <div className={`space-y-6 transition-opacity ${courses.loading ? 'opacity-60' : ''}`}>
             {groups.map((g) => (
-              <ProgramGroup key={g.programId} program={programsById[g.programId]} programId={g.programId} courses={g.courses} />
+              <ProgramGroup key={g.programId} program={programsById[g.programId]} programId={g.programId}
+                courses={g.courses} query={filters.q} />
             ))}
           </div>
         </>
@@ -130,7 +132,7 @@ export default function CoursesPage() {
   )
 }
 
-function ProgramGroup({ program, programId, courses }) {
+function ProgramGroup({ program, programId, courses, query }) {
   const { t } = useTranslation()
   const isElective = program?.program_type === 'elective_track'
   return (
@@ -148,11 +150,11 @@ function ProgramGroup({ program, programId, courses }) {
         {courses.map((c) => (
           <li key={c.course_code}>
             <Link to={`/courses/${c.course_code}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50">
-              <span className="w-24 shrink-0 font-mono text-xs text-slate-500">{c.course_code}</span>
+              <span className="w-24 shrink-0 font-mono text-xs text-slate-500"><Highlight text={c.course_code} query={query} /></span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-slate-800">{localized(c, 'name')}</span>
+                <span className="block truncate text-sm font-medium text-slate-800"><Highlight text={localized(c, 'name')} query={query} /></span>
                 <span className="block truncate text-xs text-slate-500">
-                  {localized(c, 'name', otherLang())}
+                  <Highlight text={localized(c, 'name', otherLang())} query={query} />
                 </span>
               </span>
               <span className="hidden text-xs text-slate-500 sm:block">

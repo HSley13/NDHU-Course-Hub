@@ -176,6 +176,7 @@
     "allCategories": "All categories",
     "sortNew": "Newest",
     "sortTop": "Top",
+    "sortRelevance": "Relevance",
     "searchPlaceholder": "Search posts",
     "empty": "No posts here yet.",
     "comments": "{{count}} comment",

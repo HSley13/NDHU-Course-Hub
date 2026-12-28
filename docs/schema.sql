@@ -7,6 +7,10 @@
 -- tracking.
 -- =============================================================
 
+-- Trigram matching for fuzzy (typo-tolerant) and Chinese substring search.
+-- Ships with PostgreSQL as a contrib extension.
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
 -- =====================
 -- 1. DEPARTMENT
 -- =====================
@@ -327,6 +331,24 @@ CREATE INDEX idx_completion_user ON course_completion(user_id, status);
 
 -- ★ Course completions: check how many students completed a specific course
 CREATE INDEX idx_completion_course ON course_completion(course_id);
+
+-- Search: full-text index on posts, title weighted above body ('A' > 'B').
+-- An expression index rather than a stored tsvector column, so the table
+-- keeps no derived data (see normalization_analysis.md); queries must use
+-- this exact expression to hit the index.
+CREATE INDEX idx_post_fts ON post USING GIN (
+    (setweight(to_tsvector('english', title), 'A') ||
+     setweight(to_tsvector('english', body), 'B'))
+) WHERE is_deleted = FALSE;
+
+-- Search: trigram index for substring (ILIKE) and typo-tolerant matches.
+-- Full-text search can't split unspaced Chinese, so CJK queries rely on it.
+CREATE INDEX idx_post_trgm ON post USING GIN ((title || ' ' || body) gin_trgm_ops)
+    WHERE is_deleted = FALSE;
+
+-- Search: course code / name lookups by substring or fuzzy match
+CREATE INDEX idx_course_search_trgm ON course
+    USING GIN (course_code gin_trgm_ops, name_en gin_trgm_ops, name_zh gin_trgm_ops);
 
 -- Prerequisites: "which courses does this one unlock?" (reverse lookup;
 -- the primary key already covers lookups by course_id)
