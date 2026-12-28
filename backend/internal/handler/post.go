@@ -2,21 +2,27 @@
 //
 // Key design decisions:
 //   - Anonymity is per-post/comment, not per-user. A user can post
-//     anonymously in one thread and publicly in another.
+//     anonymously in one thread and publicly in another. Anonymous items
+//     are returned with "author": null — user_id is never serialized.
 //   - Soft deletes: setting is_deleted=true instead of DELETE FROM.
-//     This preserves thread structure — a reply to a deleted post
-//     still makes sense because the parent row still exists.
-//   - Vote counts are computed by the frontend via the votes endpoint.
+//     This preserves thread structure — a deleted comment that has replies
+//     is still returned (body blanked) so its replies stay attached.
+//   - Score and comment counts are computed in SQL at query time, the same
+//     way academic progress is, so they can never go stale.
 package handler
 
 import (
+	"context"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/HSley13/ndhu-student-hub/internal/middleware"
 	"github.com/HSley13/ndhu-student-hub/internal/model"
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -25,14 +31,19 @@ type PostHandler struct {
 	DB *pgxpool.Pool
 }
 
+const (
+	maxTitleLen = 300   // post.title is VARCHAR(300)
+	maxBodyLen  = 20000 // keeps posts/comments to a sane size
+)
+
 // ListCategories returns all 8 community board categories.
 // GET /api/v1/categories
 func (h *PostHandler) ListCategories(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.DB.Query(
 		r.Context(),
-		`SELECT category_id, name_en, name_zh, description, sort_order
+		`SELECT category_id, name_en, name_zh, description_en, description_zh, icon
 		 FROM category
-		 ORDER BY sort_order`,
+		 ORDER BY category_id`,
 	)
 	if err != nil {
 		log.Printf("ERROR listing categories: %v", err)
@@ -41,10 +52,10 @@ func (h *PostHandler) ListCategories(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 
-	var categories []model.Category
+	categories := []model.Category{}
 	for rows.Next() {
 		var c model.Category
-		if err := rows.Scan(&c.CategoryID, &c.NameEN, &c.NameZH, &c.Description, &c.SortOrder); err != nil {
+		if err := rows.Scan(&c.CategoryID, &c.NameEN, &c.NameZH, &c.DescriptionEN, &c.DescriptionZH, &c.Icon); err != nil {
 			log.Printf("ERROR scanning category: %v", err)
 			continue
 		}
@@ -54,38 +65,105 @@ func (h *PostHandler) ListCategories(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, categories)
 }
 
-// ListPosts returns posts, optionally filtered by category.
-// GET /api/v1/posts?category_id=3&page=1&limit=20
+// postSelect is the shared SELECT for posts. $1 is always the viewer's
+// user_id (0 when logged out) and is used for user_vote.
+const postSelect = `SELECT p.post_id, p.user_id, u.username, u.display_name,
+	p.category_id, p.course_id, c.course_code, p.title, p.body,
+	p.is_anonymous, p.language, p.created_at, p.updated_at,
+	COALESCE((SELECT SUM(v.vote_value) FROM vote v
+	          WHERE v.target_type = 'post' AND v.target_id = p.post_id), 0) AS score,
+	(SELECT COUNT(*) FROM comment cm
+	  WHERE cm.post_id = p.post_id AND cm.is_deleted = false) AS comment_count,
+	COALESCE((SELECT v.vote_value FROM vote v
+	          WHERE v.target_type = 'post' AND v.target_id = p.post_id AND v.user_id = $1), 0) AS user_vote
+	FROM post p
+	JOIN "user" u ON u.user_id = p.user_id
+	LEFT JOIN course c ON c.course_id = p.course_id`
+
+// scanPost scans a postSelect row and applies the anonymity rules for viewerID.
+func scanPost(row pgx.Row, viewerID int) (model.Post, error) {
+	var p model.Post
+	var author model.Author
+	err := row.Scan(
+		&p.PostID, &p.UserID, &author.Username, &author.DisplayName,
+		&p.CategoryID, &p.CourseID, &p.CourseCode, &p.Title, &p.Body,
+		&p.IsAnonymous, &p.Language, &p.CreatedAt, &p.UpdatedAt,
+		&p.Score, &p.CommentCount, &p.UserVote,
+	)
+	if err != nil {
+		return p, err
+	}
+	author.UserID = p.UserID
+	if !p.IsAnonymous {
+		p.Author = &author
+	}
+	p.IsMine = viewerID != 0 && p.UserID == viewerID
+	return p, nil
+}
+
+// getPost loads one non-deleted post as seen by viewerID.
+func (h *PostHandler) getPost(ctx context.Context, postID, viewerID int) (model.Post, error) {
+	return scanPost(h.DB.QueryRow(ctx,
+		postSelect+` WHERE p.post_id = $2 AND p.is_deleted = false`,
+		viewerID, postID,
+	), viewerID)
+}
+
+// ListPosts returns a page of posts, newest first by default.
+// GET /api/v1/posts?category_id=3&course_code=CSIE_202&q=exam&sort=new|top&page=1&limit=20
 //
-// Anonymous posts have their user_id masked to 0 in the response
-// so the frontend can't reveal the author.
+// Response: {"posts": [...], "page": 1, "limit": 20, "has_more": true}
 func (h *PostHandler) ListPosts(w http.ResponseWriter, r *http.Request) {
+	viewerID := middleware.GetUserID(r.Context())
+	params := r.URL.Query()
+
 	// Pagination defaults
-	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	page, _ := strconv.Atoi(params.Get("page"))
 	if page < 1 {
 		page = 1
 	}
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	limit, _ := strconv.Atoi(params.Get("limit"))
 	if limit < 1 || limit > 50 {
 		limit = 20
 	}
 	offset := (page - 1) * limit
 
-	query := `SELECT post_id, user_id, category_id, title, body,
-	                 is_anonymous, created_at, updated_at
-	          FROM post
-	          WHERE is_deleted = false`
-	var args []interface{}
-	argIdx := 1
+	query := postSelect + ` WHERE p.is_deleted = false`
+	args := []interface{}{viewerID}
+	argIdx := 2
 
-	if catID := r.URL.Query().Get("category_id"); catID != "" {
-		query += ` AND category_id = $` + itoa(argIdx)
-		args = append(args, catID)
+	if catID := params.Get("category_id"); catID != "" {
+		id, err := strconv.Atoi(catID)
+		if err != nil {
+			respondError(w, http.StatusBadRequest, "category_id must be an integer")
+			return
+		}
+		query += ` AND p.category_id = $` + itoa(argIdx)
+		args = append(args, id)
+		argIdx++
+	}
+	if code := params.Get("course_code"); code != "" {
+		query += ` AND c.course_code = $` + itoa(argIdx)
+		args = append(args, strings.ToUpper(code))
+		argIdx++
+	}
+	if q := strings.TrimSpace(params.Get("q")); q != "" {
+		escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
+		query += ` AND (p.title ILIKE $` + itoa(argIdx) + ` OR p.body ILIKE $` + itoa(argIdx) + `)`
+		args = append(args, "%"+escaped+"%")
 		argIdx++
 	}
 
-	query += ` ORDER BY created_at DESC LIMIT $` + itoa(argIdx) + ` OFFSET $` + itoa(argIdx+1)
-	args = append(args, limit, offset)
+	switch params.Get("sort") {
+	case "top":
+		query += ` ORDER BY score DESC, p.created_at DESC`
+	default:
+		query += ` ORDER BY p.created_at DESC`
+	}
+
+	// Fetch one extra row to know whether another page exists
+	query += ` LIMIT $` + itoa(argIdx) + ` OFFSET $` + itoa(argIdx+1)
+	args = append(args, limit+1, offset)
 
 	rows, err := h.DB.Query(r.Context(), query, args...)
 	if err != nil {
@@ -95,60 +173,73 @@ func (h *PostHandler) ListPosts(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 
-	var posts []model.Post
+	posts := []model.Post{}
 	for rows.Next() {
-		var p model.Post
-		if err := rows.Scan(&p.PostID, &p.UserID, &p.CategoryID, &p.Title, &p.Body, &p.IsAnonymous, &p.CreatedAt, &p.UpdatedAt); err != nil {
+		p, err := scanPost(rows, viewerID)
+		if err != nil {
 			log.Printf("ERROR scanning post: %v", err)
 			continue
-		}
-		// Mask anonymous authors — the frontend should never know who posted
-		if p.IsAnonymous {
-			p.UserID = 0
 		}
 		posts = append(posts, p)
 	}
 
-	respondJSON(w, http.StatusOK, posts)
+	hasMore := len(posts) > limit
+	if hasMore {
+		posts = posts[:limit]
+	}
+
+	respondJSON(w, http.StatusOK, map[string]interface{}{
+		"posts":    posts,
+		"page":     page,
+		"limit":    limit,
+		"has_more": hasMore,
+	})
 }
 
 // GetPost returns a single post with its comments.
 // GET /api/v1/posts/{id}
+//
+// Comments come back as a flat list ordered by creation time; the client
+// builds the tree from parent_comment_id.
 func (h *PostHandler) GetPost(w http.ResponseWriter, r *http.Request) {
+	viewerID := middleware.GetUserID(r.Context())
 	postID, err := strconv.Atoi(chi.URLParam(r, "id"))
 	if err != nil {
 		respondError(w, http.StatusBadRequest, "invalid post ID")
 		return
 	}
 
-	// Get the post
-	var p model.Post
-	err = h.DB.QueryRow(
-		r.Context(),
-		`SELECT post_id, user_id, category_id, title, body,
-		        is_anonymous, created_at, updated_at
-		 FROM post
-		 WHERE post_id = $1 AND is_deleted = false`,
-		postID,
-	).Scan(&p.PostID, &p.UserID, &p.CategoryID, &p.Title, &p.Body, &p.IsAnonymous, &p.CreatedAt, &p.UpdatedAt)
-	if err != nil {
+	p, err := h.getPost(r.Context(), postID, viewerID)
+	if errors.Is(err, pgx.ErrNoRows) {
 		respondError(w, http.StatusNotFound, "post not found")
 		return
 	}
-
-	if p.IsAnonymous {
-		p.UserID = 0
+	if err != nil {
+		log.Printf("ERROR fetching post: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to fetch post")
+		return
 	}
 
-	// Get comments for this post
+	// Get comments for this post. Deleted comments are kept only when
+	// they still have a live reply, so threads don't lose their middle.
 	rows, err := h.DB.Query(
 		r.Context(),
-		`SELECT comment_id, post_id, user_id, parent_comment_id, body,
-		        is_anonymous, created_at, updated_at
-		 FROM comment
-		 WHERE post_id = $1 AND is_deleted = false
-		 ORDER BY created_at ASC`,
-		postID,
+		`SELECT cm.comment_id, cm.post_id, cm.user_id, u.username, u.display_name,
+		        cm.parent_comment_id, cm.body, cm.is_anonymous, cm.is_deleted,
+		        cm.created_at, cm.updated_at,
+		        COALESCE((SELECT SUM(v.vote_value) FROM vote v
+		                  WHERE v.target_type = 'comment' AND v.target_id = cm.comment_id), 0),
+		        COALESCE((SELECT v.vote_value FROM vote v
+		                  WHERE v.target_type = 'comment' AND v.target_id = cm.comment_id
+		                    AND v.user_id = $2), 0)
+		 FROM comment cm
+		 JOIN "user" u ON u.user_id = cm.user_id
+		 WHERE cm.post_id = $1
+		   AND (cm.is_deleted = false OR EXISTS (
+		         SELECT 1 FROM comment child
+		         WHERE child.parent_comment_id = cm.comment_id AND child.is_deleted = false))
+		 ORDER BY cm.created_at ASC`,
+		postID, viewerID,
 	)
 	if err != nil {
 		log.Printf("ERROR listing comments: %v", err)
@@ -157,16 +248,25 @@ func (h *PostHandler) GetPost(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 
-	var comments []model.Comment
+	comments := []model.Comment{}
 	for rows.Next() {
 		var c model.Comment
-		if err := rows.Scan(&c.CommentID, &c.PostID, &c.UserID, &c.ParentCommentID, &c.Body, &c.IsAnonymous, &c.CreatedAt, &c.UpdatedAt); err != nil {
+		var author model.Author
+		if err := rows.Scan(
+			&c.CommentID, &c.PostID, &c.UserID, &author.Username, &author.DisplayName,
+			&c.ParentCommentID, &c.Body, &c.IsAnonymous, &c.IsDeleted,
+			&c.CreatedAt, &c.UpdatedAt, &c.Score, &c.UserVote,
+		); err != nil {
 			log.Printf("ERROR scanning comment: %v", err)
 			continue
 		}
-		if c.IsAnonymous {
-			c.UserID = 0
+		author.UserID = c.UserID
+		if c.IsDeleted {
+			c.Body = "" // placeholder for a deleted comment that still has replies
+		} else if !c.IsAnonymous {
+			c.Author = &author
 		}
+		c.IsMine = viewerID != 0 && c.UserID == viewerID && !c.IsDeleted
 		comments = append(comments, c)
 	}
 
@@ -178,50 +278,99 @@ func (h *PostHandler) GetPost(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, PostWithComments{Post: p, Comments: comments})
 }
 
+// validateText trims s and checks it is non-empty and at most max bytes.
+func validateText(s string, max int) (string, bool) {
+	s = strings.TrimSpace(s)
+	return s, s != "" && len(s) <= max
+}
+
 // CreatePost creates a new community post.
 // POST /api/v1/posts
-// Body: {"category_id": 1, "title": "...", "body": "...", "is_anonymous": false}
+// Body: {"category_id": 1, "title": "...", "body": "...", "is_anonymous": false,
+//
+//	"course_code": "CSIE_202", "language": "en"}
+//
+// course_code and language are optional.
 func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r.Context())
 
 	var req struct {
-		CategoryID  int    `json:"category_id"`
-		Title       string `json:"title"`
-		Body        string `json:"body"`
-		IsAnonymous bool   `json:"is_anonymous"`
+		CategoryID  int     `json:"category_id"`
+		Title       string  `json:"title"`
+		Body        string  `json:"body"`
+		IsAnonymous bool    `json:"is_anonymous"`
+		CourseCode  *string `json:"course_code"`
+		Language    string  `json:"language"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
 	}
 
-	if req.Title == "" || req.Body == "" {
-		respondError(w, http.StatusBadRequest, "title and body are required")
+	title, okTitle := validateText(req.Title, maxTitleLen)
+	body, okBody := validateText(req.Body, maxBodyLen)
+	if !okTitle || !okBody {
+		respondError(w, http.StatusBadRequest, "title (max 300 chars) and body are required")
+		return
+	}
+	if req.Language == "" {
+		req.Language = "en"
+	}
+	if req.Language != "en" && req.Language != "zh" {
+		respondError(w, http.StatusBadRequest, "language must be en or zh")
 		return
 	}
 
-	var post model.Post
+	// Resolve the optional course link from its public code to course_id
+	var courseID *int
+	if req.CourseCode != nil && *req.CourseCode != "" {
+		var id int
+		err := h.DB.QueryRow(r.Context(),
+			`SELECT course_id FROM course WHERE course_code = $1`,
+			strings.ToUpper(*req.CourseCode),
+		).Scan(&id)
+		if err != nil {
+			respondError(w, http.StatusBadRequest, "unknown course_code")
+			return
+		}
+		courseID = &id
+	}
+
+	var postID int
 	err := h.DB.QueryRow(
 		r.Context(),
-		`INSERT INTO post (user_id, category_id, title, body, is_anonymous)
-		 VALUES ($1, $2, $3, $4, $5)
-		 RETURNING post_id, user_id, category_id, title, body, is_anonymous, created_at, updated_at`,
-		userID, req.CategoryID, req.Title, req.Body, req.IsAnonymous,
-	).Scan(&post.PostID, &post.UserID, &post.CategoryID, &post.Title, &post.Body, &post.IsAnonymous, &post.CreatedAt, &post.UpdatedAt)
+		`INSERT INTO post (user_id, category_id, course_id, title, body, is_anonymous, language)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)
+		 RETURNING post_id`,
+		userID, req.CategoryID, courseID, title, body, req.IsAnonymous, req.Language,
+	).Scan(&postID)
 	if err != nil {
+		if isForeignKeyViolation(err) {
+			respondError(w, http.StatusBadRequest, "unknown category_id")
+			return
+		}
 		log.Printf("ERROR creating post: %v", err)
 		respondError(w, http.StatusInternalServerError, "failed to create post")
 		return
 	}
 
-	if post.IsAnonymous {
-		post.UserID = 0
-	}
+	h.respondPost(w, r, http.StatusCreated, postID, userID)
+}
 
-	respondJSON(w, http.StatusCreated, post)
+// respondPost re-reads a post through postSelect so create/update responses
+// have the same shape (author, score, ...) as GET.
+func (h *PostHandler) respondPost(w http.ResponseWriter, r *http.Request, status, postID, viewerID int) {
+	p, err := h.getPost(r.Context(), postID, viewerID)
+	if err != nil {
+		log.Printf("ERROR re-reading post %d: %v", postID, err)
+		respondError(w, http.StatusInternalServerError, "failed to load post")
+		return
+	}
+	respondJSON(w, status, p)
 }
 
 // UpdatePost edits an existing post (only by its author).
 // PUT /api/v1/posts/{id}
+// Body: any of {"title", "body", "is_anonymous"}
 func (h *PostHandler) UpdatePost(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r.Context())
 	postID, err := strconv.Atoi(chi.URLParam(r, "id"))
@@ -231,30 +380,51 @@ func (h *PostHandler) UpdatePost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		Title *string `json:"title"`
-		Body  *string `json:"body"`
+		Title       *string `json:"title"`
+		Body        *string `json:"body"`
+		IsAnonymous *bool   `json:"is_anonymous"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
 	}
+	if req.Title != nil {
+		t, ok := validateText(*req.Title, maxTitleLen)
+		if !ok {
+			respondError(w, http.StatusBadRequest, "title must be 1 to 300 characters")
+			return
+		}
+		req.Title = &t
+	}
+	if req.Body != nil {
+		b, ok := validateText(*req.Body, maxBodyLen)
+		if !ok {
+			respondError(w, http.StatusBadRequest, "body must not be empty")
+			return
+		}
+		req.Body = &b
+	}
 
-	var post model.Post
-	err = h.DB.QueryRow(
+	tag, err := h.DB.Exec(
 		r.Context(),
 		`UPDATE post
 		 SET title = COALESCE($1, title),
 		     body = COALESCE($2, body),
+		     is_anonymous = COALESCE($3, is_anonymous),
 		     updated_at = NOW()
-		 WHERE post_id = $3 AND user_id = $4 AND is_deleted = false
-		 RETURNING post_id, user_id, category_id, title, body, is_anonymous, created_at, updated_at`,
-		req.Title, req.Body, postID, userID,
-	).Scan(&post.PostID, &post.UserID, &post.CategoryID, &post.Title, &post.Body, &post.IsAnonymous, &post.CreatedAt, &post.UpdatedAt)
+		 WHERE post_id = $4 AND user_id = $5 AND is_deleted = false`,
+		req.Title, req.Body, req.IsAnonymous, postID, userID,
+	)
 	if err != nil {
+		log.Printf("ERROR updating post: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to update post")
+		return
+	}
+	if tag.RowsAffected() == 0 {
 		respondError(w, http.StatusNotFound, "post not found or not yours")
 		return
 	}
 
-	respondJSON(w, http.StatusOK, post)
+	h.respondPost(w, r, http.StatusOK, postID, userID)
 }
 
 // DeletePost soft-deletes a post (only by its author).
@@ -286,9 +456,23 @@ func (h *PostHandler) DeletePost(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, map[string]string{"message": "post deleted"})
 }
 
+// commentReturning is the RETURNING list shared by comment writes.
+const commentReturning = `RETURNING comment_id, post_id, user_id, parent_comment_id,
+	body, is_anonymous, is_deleted, created_at, updated_at`
+
+func scanCommentRow(row pgx.Row) (model.Comment, error) {
+	var c model.Comment
+	err := row.Scan(&c.CommentID, &c.PostID, &c.UserID, &c.ParentCommentID,
+		&c.Body, &c.IsAnonymous, &c.IsDeleted, &c.CreatedAt, &c.UpdatedAt)
+	c.IsMine = true // only the author can create or edit a comment
+	return c, err
+}
+
 // CreateComment adds a comment to a post.
 // POST /api/v1/posts/{id}/comments
 // Body: {"body": "...", "is_anonymous": false, "parent_comment_id": null}
+//
+// A reply's parent must be a live comment on the same post.
 func (h *PostHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r.Context())
 	postID, err := strconv.Atoi(chi.URLParam(r, "id"))
@@ -306,27 +490,46 @@ func (h *PostHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Body == "" {
+	body, ok := validateText(req.Body, maxBodyLen)
+	if !ok {
 		respondError(w, http.StatusBadRequest, "body is required")
 		return
 	}
 
-	var comment model.Comment
-	err = h.DB.QueryRow(
+	// The post must exist and not be deleted
+	var postExists bool
+	if err := h.DB.QueryRow(r.Context(),
+		`SELECT EXISTS (SELECT 1 FROM post WHERE post_id = $1 AND is_deleted = false)`,
+		postID,
+	).Scan(&postExists); err != nil || !postExists {
+		respondError(w, http.StatusNotFound, "post not found")
+		return
+	}
+
+	// The FK alone would accept a parent from a different post, which
+	// would corrupt the thread tree — check it explicitly.
+	if req.ParentCommentID != nil {
+		var parentOK bool
+		if err := h.DB.QueryRow(r.Context(),
+			`SELECT EXISTS (SELECT 1 FROM comment
+			                WHERE comment_id = $1 AND post_id = $2 AND is_deleted = false)`,
+			*req.ParentCommentID, postID,
+		).Scan(&parentOK); err != nil || !parentOK {
+			respondError(w, http.StatusBadRequest, "parent comment not found on this post")
+			return
+		}
+	}
+
+	comment, err := scanCommentRow(h.DB.QueryRow(
 		r.Context(),
 		`INSERT INTO comment (post_id, user_id, parent_comment_id, body, is_anonymous)
-		 VALUES ($1, $2, $3, $4, $5)
-		 RETURNING comment_id, post_id, user_id, parent_comment_id, body, is_anonymous, created_at, updated_at`,
-		postID, userID, req.ParentCommentID, req.Body, req.IsAnonymous,
-	).Scan(&comment.CommentID, &comment.PostID, &comment.UserID, &comment.ParentCommentID, &comment.Body, &comment.IsAnonymous, &comment.CreatedAt, &comment.UpdatedAt)
+		 VALUES ($1, $2, $3, $4, $5) `+commentReturning,
+		postID, userID, req.ParentCommentID, body, req.IsAnonymous,
+	))
 	if err != nil {
 		log.Printf("ERROR creating comment: %v", err)
 		respondError(w, http.StatusInternalServerError, "failed to create comment")
 		return
-	}
-
-	if comment.IsAnonymous {
-		comment.UserID = 0
 	}
 
 	respondJSON(w, http.StatusCreated, comment)
@@ -348,16 +551,19 @@ func (h *PostHandler) UpdateComment(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
+	body, ok := validateText(req.Body, maxBodyLen)
+	if !ok {
+		respondError(w, http.StatusBadRequest, "body is required")
+		return
+	}
 
-	var comment model.Comment
-	err = h.DB.QueryRow(
+	comment, err := scanCommentRow(h.DB.QueryRow(
 		r.Context(),
 		`UPDATE comment
 		 SET body = $1, updated_at = NOW()
-		 WHERE comment_id = $2 AND user_id = $3 AND is_deleted = false
-		 RETURNING comment_id, post_id, user_id, parent_comment_id, body, is_anonymous, created_at, updated_at`,
-		req.Body, commentID, userID,
-	).Scan(&comment.CommentID, &comment.PostID, &comment.UserID, &comment.ParentCommentID, &comment.Body, &comment.IsAnonymous, &comment.CreatedAt, &comment.UpdatedAt)
+		 WHERE comment_id = $2 AND user_id = $3 AND is_deleted = false `+commentReturning,
+		body, commentID, userID,
+	))
 	if err != nil {
 		respondError(w, http.StatusNotFound, "comment not found or not yours")
 		return

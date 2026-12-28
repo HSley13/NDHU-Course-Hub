@@ -137,6 +137,7 @@ type Post struct {
 	Author       *Author   `json:"author"`
 	CategoryID   int       `json:"category_id"`
 	CourseID     *int      `json:"course_id"`
+	CourseCode   *string   `json:"course_code"` // joined from course, for linking
 	Title        string    `json:"title"`
 	Body         string    `json:"body"`
 	IsAnonymous  bool      `json:"is_anonymous"`

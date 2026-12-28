@@ -68,6 +68,8 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 
 	// Auth middleware factory — validates JWT from HTTP-only cookie
 	authMW := middleware.Auth(cfg.JWTSecret)
+	// Optional variant for public reads that personalize for logged-in viewers
+	optionalAuthMW := middleware.OptionalAuth(cfg.JWTSecret)
 
 	// Rate limiter for auth endpoints: 5 requests/sec with burst of 10
 	authLimiter := middleware.NewRateLimiter(5, 10)
@@ -107,8 +109,8 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 		r.Get("/categories", postHandler.ListCategories)
 
 		// === Posts (public read, auth write) ===
-		r.Get("/posts", postHandler.ListPosts)
-		r.Get("/posts/{id}", postHandler.GetPost)
+		r.With(optionalAuthMW).Get("/posts", postHandler.ListPosts)
+		r.With(optionalAuthMW).Get("/posts/{id}", postHandler.GetPost)
 
 		r.Group(func(r chi.Router) {
 			r.Use(authMW)
