@@ -133,6 +133,27 @@
     },
     "viaEquivalent": "已透過 {{code}} 認列"
   },
+  "prerequisites": {
+    "title": "先修課程",
+    "none": "無先修課程。",
+    "direct": "需先修",
+    "indirect": "其先修課程",
+    "unlocks": "可接續修習",
+    "met": "已修畢",
+    "notMet": "尚未修畢",
+    "curatedNote": "依課程順序整理，非東華官方先修規定。"
+  },
+  "planner": {
+    "title": "接下來可以修什麼？",
+    "unlocked": "新解鎖課程",
+    "available": "其他可修課程（{{count}}）",
+    "showAll": "全部顯示",
+    "hideAll": "隱藏",
+    "empty": "加入學程以取得修課建議。",
+    "nothingLeft": "你的學程已無待修課程 —— 太棒了！",
+    "blocked": "先修提醒",
+    "blockedItem": "{{course}} 目前為「{{status}}」，但尚需先修 {{missing}}"
+  },
   "board": {
     "title": "交流版",
     "newPost": "發表文章",
