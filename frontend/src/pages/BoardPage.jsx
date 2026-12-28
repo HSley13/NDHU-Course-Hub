@@ -9,6 +9,7 @@ import { Empty, ErrorBox, Loading, PageTitle, TimeAgo } from '../components/ui'
 import VoteButtons from '../components/VoteButtons'
 import { markdownExcerpt } from '../utils/markdown'
 import Highlight from '../components/Highlight'
+import { BookmarkButton } from '../components/ToggleButtons'
 
 export default function BoardPage() {
   const { t } = useTranslation()
@@ -154,7 +155,10 @@ function PostCard({ post, category, query }) {
             <Highlight text={markdownExcerpt(post.body)} query={query} />
           </p>
         </Link>
-        <p className="mt-2 text-xs text-slate-500">{t('board.comments', { count: post.comment_count })}</p>
+        <div className="mt-2 flex items-center gap-3 text-xs text-slate-500">
+          <span>{t('board.comments', { count: post.comment_count })}</span>
+          <BookmarkButton postId={post.post_id} bookmarked={post.is_bookmarked} />
+        </div>
       </div>
     </article>
   )
