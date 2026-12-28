@@ -320,7 +320,7 @@ func TestCommunityBoard(t *testing.T) {
 
 	var cats []map[string]interface{}
 	viewer.expect(http.StatusOK, "GET", "/categories", nil, &cats)
-	if len(cats) != 8 || cats[0]["name_zh"] == "" {
+	if len(cats) != 6 || cats[0]["name_zh"] == "" {
 		t.Fatalf("categories = %v", cats)
 	}
 

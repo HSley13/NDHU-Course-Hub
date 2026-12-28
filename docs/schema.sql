@@ -304,8 +304,4 @@ VALUES
     ('Academics',       '課業討論',   'Course discussions, study groups, and academic resources',
                                       '課程討論、讀書會與學習資源', 'book'),
     ('Housing',         '租屋資訊',   'Off-campus housing, roommates, and dorm life',
-                                      '校外租屋、室友與宿舍生活', 'home'),
-    ('Lost & Found',    '失物招領',   'Report lost items or found belongings',
-                                      '回報遺失物品或拾獲物品', 'search'),
-    ('Marketplace',     '二手交易',   'Buy, sell, or trade items with other students',
-                                      '與其他同學買賣或交換物品', 'shop');
+                                      '校外租屋、室友與宿舍生活', 'home');

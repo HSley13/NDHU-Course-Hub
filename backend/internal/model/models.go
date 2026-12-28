@@ -113,7 +113,7 @@ type CourseCompletion struct {
 // =====================
 // Category — maps to the "category" table
 // =====================
-// One of the 8 community board categories (e.g., Campus Life, Confessions).
+// One of the 6 community board categories (e.g., Campus Life, Confessions).
 type Category struct {
 	CategoryID    int     `json:"category_id"`
 	NameEN        string  `json:"name_en"`
