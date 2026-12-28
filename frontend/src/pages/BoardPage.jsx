@@ -53,7 +53,7 @@ export default function BoardPage() {
 
   const chip = (active) =>
     `w-full rounded-lg px-3 py-2 text-left text-sm transition ${
-      active ? 'bg-brand-50 font-medium text-brand-800' : 'text-slate-600 hover:bg-slate-100'
+      active ? 'bg-brand-50 font-medium text-accent-strong' : 'text-slate-600 hover:bg-slate-100'
     }`
 
   return (
@@ -79,10 +79,10 @@ export default function BoardPage() {
           <div className="mb-4 flex flex-col gap-3 sm:flex-row">
             <input type="search" className="input flex-1" placeholder={t('board.searchPlaceholder')}
               aria-label={t('common.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
-            <div className="flex gap-1 rounded-lg bg-white p-1 ring-1 ring-slate-200">
+            <div className="flex gap-1 rounded-lg bg-surface p-1 ring-1 ring-slate-200">
               {['new', 'top'].map((s) => (
                 <button key={s} onClick={() => update({ sort: s })}
-                  className={`rounded-md px-3 py-1.5 text-sm ${sort === s ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>
+                  className={`rounded-md px-3 py-1.5 text-sm ${sort === s ? 'bg-brand-700 text-white' : 'text-slate-600'}`}>
                   {s === 'new' ? t('board.sortNew') : t('board.sortTop')}
                 </button>
               ))}
@@ -120,7 +120,7 @@ export function PostMeta({ post, category }) {
   const { t } = useTranslation()
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-      {category && <span className="chip bg-brand-50 text-brand-700">{localized(category, 'name')}</span>}
+      {category && <span className="chip bg-brand-50 text-accent">{localized(category, 'name')}</span>}
       {post.course_code && (
         <Link to={`/courses/${post.course_code}`} className="chip bg-slate-100 font-mono text-slate-600 hover:bg-slate-200">
           {post.course_code}
@@ -141,7 +141,7 @@ function PostCard({ post, category }) {
       <div className="min-w-0 flex-1">
         <PostMeta post={post} category={category} />
         <Link to={`/board/${post.post_id}`} className="mt-1 block">
-          <h2 className="font-semibold text-slate-900 hover:text-brand-700">{post.title}</h2>
+          <h2 className="font-semibold text-slate-900 hover:text-accent">{post.title}</h2>
           <p className="mt-1 line-clamp-2 text-sm text-slate-600">{post.body}</p>
         </Link>
         <p className="mt-2 text-xs text-slate-500">{t('board.comments', { count: post.comment_count })}</p>

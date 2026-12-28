@@ -58,7 +58,7 @@ export default function ProfilePage() {
           <p>{t('profile.memberSince', { date: new Date(user.created_at).toLocaleDateString(i18n.resolvedLanguage === 'zh' ? 'zh-TW' : 'en') })}</p>
         </div>
         <ErrorBox error={status.error} />
-        {status.saved && <p className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800" role="status">{t('profile.saved')}</p>}
+        {status.saved && <p className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-accent-strong" role="status">{t('profile.saved')}</p>}
         <div>
           <label className="label" htmlFor="display_name">{t('auth.displayName')}</label>
           <input id="display_name" required maxLength={100} className="input" value={f.display_name} onChange={set('display_name')} />

@@ -28,7 +28,7 @@ export default function CourseDetailPage() {
           <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             <Fact label={t('courses.department')}>{localized(c.department, 'name')}</Fact>
             <Fact label={t('courses.program')}>
-              <Link className="text-brand-700 hover:underline" to={`/courses?program_id=${c.program_id}`}>
+              <Link className="text-accent hover:underline" to={`/courses?program_id=${c.program_id}`}>
                 {localized(c.program, 'name')}
               </Link>
             </Fact>
@@ -278,7 +278,7 @@ function Discussions({ code }) {
         <ul className="space-y-2 text-sm">
           {posts.data.posts.map((p) => (
             <li key={p.post_id}>
-              <Link to={`/board/${p.post_id}`} className="text-brand-700 hover:underline">{p.title}</Link>
+              <Link to={`/board/${p.post_id}`} className="text-accent hover:underline">{p.title}</Link>
             </li>
           ))}
         </ul>

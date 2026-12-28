@@ -8,13 +8,18 @@
   --color-brand-600: #059669;
   --color-brand-700: #047857;
   --color-brand-800: #065f46;
+
+  /* Semantic tokens: redefined for dark mode, see the .dark block */
+  --color-surface: #ffffff;      /* cards, inputs, header */
+  --color-accent: #047857;       /* green links / chip text (brand-700) */
+  --color-accent-strong: #065f46; /* emphasized green text (brand-800) */
   --font-sans: "Inter", "Noto Sans TC", ui-sans-serif, system-ui, sans-serif;
 }
 
 /* Reusable classes. @utility (not @layer components) so they can be
    composed with @apply and variants, per Tailwind v4. */
 @utility card {
-  @apply rounded-xl border border-slate-200 bg-white p-4 shadow-sm;
+  @apply rounded-xl border border-slate-200 bg-surface p-4 shadow-sm;
 }
 
 @utility btn {
@@ -26,7 +31,7 @@
 }
 
 @utility btn-secondary {
-  @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
+  @apply btn border border-slate-300 bg-surface text-slate-700 hover:bg-slate-50;
 }
 
 @utility btn-ghost {
@@ -34,7 +39,7 @@
 }
 
 @utility input {
-  @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100;
+  @apply w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100;
 }
 
 @utility label {

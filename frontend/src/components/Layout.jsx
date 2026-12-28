@@ -17,7 +17,7 @@ export default function Layout() {
 
   const navClass = ({ isActive }) =>
     `rounded-lg px-3 py-2 text-sm font-medium transition ${
-      isActive ? 'bg-brand-50 text-brand-800' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+      isActive ? 'bg-brand-50 text-accent-strong' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
     }`
 
   const handleLogout = async () => {
@@ -27,7 +27,7 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-800">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-surface/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
           <Link to="/" className="flex items-center gap-2 font-semibold text-slate-900">
             <img src="/favicon.svg" alt="" className="h-7 w-7" />
@@ -92,7 +92,7 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
+      <footer className="border-t border-slate-200 bg-surface py-6 text-center text-xs text-slate-500">
         National Dong Hwa University · 國立東華大學 — Database Systems Term Project
       </footer>
     </div>
