@@ -243,3 +243,4 @@ Combined with UserEnrollment, the system can compute:
 10. ★ **One completion record per course per user**: UNIQUE(user_id, course_id)
 11. ★ **Completion status enum**: must be 'completed', 'in_progress', or 'planned'
 12. ★ **Progress calculation**: credits_completed / required_credits computed at query time, not stored (avoids stale data)
+13. **Course equivalence**: courses in the same department with the same English name (e.g. BM_E111 / BM_E201 "Statistics II") are the same real course listed in two programs; completing either one counts for both. Derived by the `course_equivalence` view, never stored.
