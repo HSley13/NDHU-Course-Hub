@@ -2,6 +2,8 @@ import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import { Empty } from './components/ui'
 import { useTranslation } from 'react-i18next'
+import LoginPage from './pages/LoginPage'
+import RegisterPage from './pages/RegisterPage'
 
 function NotFound() {
   const { t } = useTranslation()
@@ -12,6 +14,8 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
