@@ -163,6 +163,9 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 			r.Post("/completions", progressHandler.CreateCompletion)
 			r.Put("/completions/{id}", progressHandler.UpdateCompletion)
 			r.Delete("/completions/{id}", progressHandler.DeleteCompletion)
+
+			// Course planning
+			r.Get("/planner", plannerHandler.GetPlanner)
 		})
 	})
 

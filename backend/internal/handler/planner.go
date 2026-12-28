@@ -136,3 +136,113 @@ func (h *PlannerHandler) GetPrerequisites(w http.ResponseWriter, r *http.Request
 	}
 	respondJSON(w, http.StatusOK, resp)
 }
+
+// GetPlanner answers "what can I take next?" for the current student.
+// GET /api/v1/planner
+//
+// Response:
+//
+//		{"eligible": [{...course, "has_prerequisites": true}],
+//		 "blocked":  [{...course, "status": "planned", "missing": ["CSIE_202"]}]}
+//
+//	  - eligible: courses in the student's enrolled programs that are not done
+//	    or in progress, and whose direct prerequisites are all met.
+//	    has_prerequisites marks courses the student has just unlocked.
+//	  - blocked: courses the student planned or is taking while a
+//	    prerequisite is still unmet — a scheduling warning.
+func (h *PlannerHandler) GetPlanner(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r.Context())
+
+	rows, err := h.DB.Query(r.Context(),
+		`WITH `+doneCTE+`,
+		 active AS (
+		     SELECT DISTINCT eq.course_id
+		     FROM course_completion cc
+		     JOIN course_equivalence eq ON eq.equivalent_course_id = cc.course_id
+		     WHERE cc.user_id = $1 AND cc.status = 'in_progress'
+		 )
+		 SELECT `+courseColumns+`,
+		        EXISTS (SELECT 1 FROM course_prerequisite cp WHERE cp.course_id = c.course_id)
+		 FROM course c
+		 WHERE c.program_id IN (SELECT program_id FROM user_enrollment WHERE user_id = $1)
+		   AND c.course_id NOT IN (SELECT course_id FROM done)
+		   AND c.course_id NOT IN (SELECT course_id FROM active)
+		   AND NOT EXISTS (
+		       SELECT 1 FROM course_prerequisite cp
+		       WHERE cp.course_id = c.course_id
+		         AND cp.prereq_course_id NOT IN (SELECT course_id FROM done))`+courseOrder,
+		userID,
+	)
+	if err != nil {
+		log.Printf("ERROR computing eligible courses: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to compute planner")
+		return
+	}
+	defer rows.Close()
+
+	type eligibleCourse struct {
+		model.Course
+		HasPrerequisites bool `json:"has_prerequisites"`
+	}
+	eligible := []eligibleCourse{}
+	for rows.Next() {
+		var e eligibleCourse
+		if err := rows.Scan(
+			&e.CourseID, &e.CourseCode, &e.ProgramID, &e.NameEN, &e.NameZH,
+			&e.Credits, &e.TypicalYear, &e.TypicalSemester, &e.RequiredInTrack, &e.EquivalentCodes,
+			&e.HasPrerequisites,
+		); err != nil {
+			log.Printf("ERROR scanning eligible course: %v", err)
+			respondError(w, http.StatusInternalServerError, "failed to compute planner")
+			return
+		}
+		eligible = append(eligible, e)
+	}
+	rows.Close()
+
+	rows, err = h.DB.Query(r.Context(),
+		`WITH `+doneCTE+`
+		 SELECT `+courseColumns+`, cc.status::text,
+		        array_agg(pc.course_code ORDER BY pc.course_code) AS missing
+		 FROM course_completion cc
+		 JOIN course c ON c.course_id = cc.course_id
+		 JOIN course_prerequisite cp ON cp.course_id = c.course_id
+		 JOIN course pc ON pc.course_id = cp.prereq_course_id
+		 WHERE cc.user_id = $1
+		   AND cc.status IN ('planned', 'in_progress')
+		   AND cp.prereq_course_id NOT IN (SELECT course_id FROM done)
+		 GROUP BY c.course_id, cc.status`+courseOrder,
+		userID,
+	)
+	if err != nil {
+		log.Printf("ERROR computing blocked courses: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to compute planner")
+		return
+	}
+	defer rows.Close()
+
+	type blockedCourse struct {
+		model.Course
+		Status  string   `json:"status"`
+		Missing []string `json:"missing"`
+	}
+	blocked := []blockedCourse{}
+	for rows.Next() {
+		var b blockedCourse
+		if err := rows.Scan(
+			&b.CourseID, &b.CourseCode, &b.ProgramID, &b.NameEN, &b.NameZH,
+			&b.Credits, &b.TypicalYear, &b.TypicalSemester, &b.RequiredInTrack, &b.EquivalentCodes,
+			&b.Status, &b.Missing,
+		); err != nil {
+			log.Printf("ERROR scanning blocked course: %v", err)
+			respondError(w, http.StatusInternalServerError, "failed to compute planner")
+			return
+		}
+		blocked = append(blocked, b)
+	}
+
+	respondJSON(w, http.StatusOK, map[string]interface{}{
+		"eligible": eligible,
+		"blocked":  blocked,
+	})
+}
