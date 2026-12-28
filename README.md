@@ -42,6 +42,8 @@ A bilingual (English / 中文) campus community platform for National Dong Hwa U
 - **Prerequisites & planner**: each course page shows its full prerequisite chain; the progress page answers
   "what can I take next?" and warns about planned courses whose prerequisites aren't done.
   Prerequisites are curated from the course sequence (`data/prerequisites.sql`), not an official NDHU list
+- **Graduation audit**: per program — credits still needed, required courses still missing, courses in progress —
+  plus courses shared between your programs (counted once in your total)
 
 ### 💬 Community Board
 - **6 categories**: Campus Life, Hualien Tips, Q&A, Confessions, Academics, Housing
@@ -155,6 +157,7 @@ Full documentation lives in the `docs/` folder:
 - **Partial indexes**: PostgreSQL `WHERE` clauses on indexes to skip deleted/inactive rows
 - **Recursive queries**: `WITH RECURSIVE` walks the prerequisite graph; a trigger uses the same technique to reject cycles
 - **Views**: `course_equivalence` derives same-course pairs instead of storing them
+- **Set operations & HAVING**: the audit computes missing courses as `required EXCEPT done` and shared courses with `GROUP BY … HAVING COUNT(DISTINCT program_id) > 1`
 
 ---
 
@@ -200,6 +203,7 @@ Base URL: `http://localhost:8080/api/v1`
 |--------|------------------------------------|--------------------------------|------|
 | GET    | `/courses/:code/prerequisites`     | Prerequisite chain (recursive) + courses it unlocks | No |
 | GET    | `/planner`                         | Courses I can take next + prerequisite warnings | Yes |
+| GET    | `/audit`                           | Graduation audit across my programs | Yes |
 
 `GET /courses` filters: `department_id`, `program_id`, `year`, `semester`,
 `required=true|false`, and `q` (matches code, English or Chinese name).
