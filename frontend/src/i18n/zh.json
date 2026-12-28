@@ -176,6 +176,7 @@
     "allCategories": "所有分類",
     "sortNew": "最新",
     "sortTop": "熱門",
+    "sortRelevance": "相關度",
     "searchPlaceholder": "搜尋文章",
     "empty": "這裡還沒有文章。",
     "comments": "{{count}} 則留言",
