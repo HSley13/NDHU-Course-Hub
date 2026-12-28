@@ -416,7 +416,7 @@ See [`docker-compose.yml`](docker-compose.yml). Three services:
 
 | Service    | Image / build                         | Port (host)     |
 |------------|---------------------------------------|-----------------|
-| `db`       | `postgres:16-alpine`                  | not published   |
+| `db`       | `postgres:16` (Debian)                | not published   |
 | `backend`  | `docker/Dockerfile.backend` (Go 1.22) | `8080`          |
 | `frontend` | `docker/Dockerfile.frontend` (Node 24 build → nginx) | `5173` |
 
