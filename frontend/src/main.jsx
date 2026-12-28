@@ -1,13 +1,17 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
+import { BrowserRouter } from 'react-router-dom'
+import './i18n'
 import './styles/index.css'
-
-function App() {
-  return <h1 className="p-8 text-2xl font-semibold text-brand-700">NDHU Student Hub</h1>
-}
+import App from './App'
+import { AuthProvider } from './utils/AuthContext'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <BrowserRouter>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </BrowserRouter>
   </React.StrictMode>,
 )
