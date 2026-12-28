@@ -40,7 +40,7 @@ A bilingual (English / 中文) campus community platform for National Dong Hwa U
 - One enrollment per program per user; one completion record per course per user
 
 ### 💬 Community Board
-- **8 categories**: Campus Life, Hualien Tips, Q&A, Confessions, Academics, Housing, Lost & Found, Marketplace
+- **6 categories**: Campus Life, Hualien Tips, Q&A, Confessions, Academics, Housing
 - Per-post and per-comment **anonymity toggle** — choose visibility each time you post
 - Threaded replies (self-referencing comment → parent_comment)
 - Upvote / downvote system (one vote per user per target; voting the other way flips it)
@@ -131,7 +131,7 @@ Full documentation lives in the `docs/` folder:
 | Course            | Individual courses with credits and scheduling|
 | UserEnrollment    | Student ↔ Program registration                |
 | CourseCompletion   | Student ↔ Course progress tracking            |
-| Category          | Community board categories (8 bilingual)      |
+| Category          | Community board categories (6 bilingual)      |
 | Post              | Community posts with anonymity toggle         |
 | Comment           | Threaded replies with anonymity toggle        |
 | CourseReview      | Structured course ratings and reviews         |
