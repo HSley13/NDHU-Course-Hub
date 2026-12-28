@@ -68,7 +68,7 @@ func (h *ReportHandler) CreateReport(w http.ResponseWriter, r *http.Request) {
 		&report.Reason, &report.Details, &report.Status, &report.CreatedAt,
 	)
 	if err != nil {
-		if containsDuplicate(err) {
+		if isUniqueViolation(err) {
 			respondError(w, http.StatusConflict, "you already reported this content")
 			return
 		}

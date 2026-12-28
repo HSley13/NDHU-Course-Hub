@@ -4,9 +4,12 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // respondJSON writes a JSON response with the given status code.
@@ -51,4 +54,33 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst interface{}) bool {
 // used when building dynamic SQL parameter placeholders like $1, $2.
 func itoa(n int) string {
 	return strconv.Itoa(n)
+}
+
+// PostgreSQL SQLSTATE codes we map to HTTP statuses.
+// Full list: https://www.postgresql.org/docs/current/errcodes-appendix.html
+const (
+	pgUniqueViolation     = "23505"
+	pgForeignKeyViolation = "23503"
+)
+
+// pgErrorCode returns the SQLSTATE of a PostgreSQL error, or "" if err
+// is not one. errors.As unwraps pgx's wrapping to reach *pgconn.PgError.
+func pgErrorCode(err error) string {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		return pgErr.Code
+	}
+	return ""
+}
+
+// isUniqueViolation reports whether err is a UNIQUE constraint failure
+// (e.g. a second review of the same course by the same user).
+func isUniqueViolation(err error) bool {
+	return pgErrorCode(err) == pgUniqueViolation
+}
+
+// isForeignKeyViolation reports whether err is a FOREIGN KEY failure
+// (e.g. enrolling in a program_id that doesn't exist).
+func isForeignKeyViolation(err error) bool {
+	return pgErrorCode(err) == pgForeignKeyViolation
 }

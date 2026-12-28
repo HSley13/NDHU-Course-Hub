@@ -107,7 +107,7 @@ func (h *ProgressHandler) CreateEnrollment(w http.ResponseWriter, r *http.Reques
 		&enrollment.EnrolledAt, &enrollment.IsActive,
 	)
 	if err != nil {
-		if containsDuplicate(err) {
+		if isUniqueViolation(err) {
 			respondError(w, http.StatusConflict, "already enrolled in this program")
 			return
 		}
@@ -305,7 +305,7 @@ func (h *ProgressHandler) CreateCompletion(w http.ResponseWriter, r *http.Reques
 		&completion.SemesterTaken, &completion.Grade, &completion.Status, &completion.CreatedAt,
 	)
 	if err != nil {
-		if containsDuplicate(err) {
+		if isUniqueViolation(err) {
 			respondError(w, http.StatusConflict, "completion record already exists for this course")
 			return
 		}
@@ -391,26 +391,4 @@ func (h *ProgressHandler) DeleteCompletion(w http.ResponseWriter, r *http.Reques
 	}
 
 	respondJSON(w, http.StatusOK, map[string]string{"message": "completion removed"})
-}
-
-// containsDuplicate checks if a pgx error is a unique constraint violation.
-func containsDuplicate(err error) bool {
-	return err != nil && (
-		// pgx wraps the PG error; the SQLSTATE for unique violation is 23505
-		strContains(err.Error(), "duplicate key") ||
-		strContains(err.Error(), "23505"))
-}
-
-// strContains is a simple substring check to avoid importing strings.
-func strContains(s, substr string) bool {
-	return len(substr) <= len(s) && searchStr(s, substr)
-}
-
-func searchStr(s, sub string) bool {
-	for i := 0; i <= len(s)-len(sub); i++ {
-		if s[i:i+len(sub)] == sub {
-			return true
-		}
-	}
-	return false
 }

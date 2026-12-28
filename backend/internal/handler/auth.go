@@ -86,7 +86,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	)
 	if err != nil {
 		// Check for unique constraint violation (duplicate email or username)
-		if strings.Contains(err.Error(), "duplicate key") {
+		if isUniqueViolation(err) {
 			respondError(w, http.StatusConflict, "email or username already taken")
 			return
 		}

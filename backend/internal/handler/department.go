@@ -209,11 +209,3 @@ func (h *DepartmentHandler) ListCourses(w http.ResponseWriter, r *http.Request) 
 
 	respondJSON(w, http.StatusOK, courses)
 }
-
-// itoa converts an int to a string — avoids importing strconv for one use.
-func itoa(n int) string {
-	if n < 10 {
-		return string(rune('0' + n))
-	}
-	return itoa(n/10) + string(rune('0'+n%10))
-}

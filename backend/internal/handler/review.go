@@ -114,7 +114,7 @@ func (h *ReviewHandler) CreateReview(w http.ResponseWriter, r *http.Request) {
 		&rv.Workload, &rv.Body, &rv.IsAnonymous, &rv.CreatedAt, &rv.UpdatedAt,
 	)
 	if err != nil {
-		if containsDuplicate(err) {
+		if isUniqueViolation(err) {
 			respondError(w, http.StatusConflict, "you already reviewed this course")
 			return
 		}
