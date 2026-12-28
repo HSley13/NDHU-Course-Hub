@@ -1,51 +1,55 @@
 // Router wires every handler to its HTTP route using chi.
 //
 // Route structure:
-//   /api/v1/
-//     auth/          — register, login, logout, me
-//     departments/   — browse departments, programs, courses
-//     enrollments/   — academic progress enrollment
-//     completions/   — course completion tracking
-//     categories/    — community board categories
-//     posts/         — community posts + comments
-//     comments/      — edit/delete comments
-//     courses/{code}/reviews — course reviews
-//     reviews/       — edit/delete reviews
-//     votes/         — polymorphic upvote/downvote
-//     reports/       — content moderation
+//
+//	/api/v1/
+//	  auth/          — register, login, logout, me
+//	  departments/   — browse departments, programs, courses
+//	  enrollments/   — academic progress enrollment
+//	  completions/   — course completion tracking
+//	  categories/    — community board categories
+//	  posts/         — community posts + comments
+//	  comments/      — edit/delete comments
+//	  courses/{code}/reviews — course reviews
+//	  reviews/       — edit/delete reviews
+//	  votes/         — polymorphic upvote/downvote
+//	  reports/       — content moderation
 //
 // Middleware layers:
-//   1. CORS — allows the React frontend to call the API
-//   2. Rate limiter — per-IP throttle on auth endpoints
-//   3. JWT auth — protects routes that need a logged-in user
+//  1. CORS — allows the React frontend to call the API
+//  2. Rate limiter — per-IP throttle on auth endpoints
+//  3. JWT auth — protects routes that need a logged-in user
 package router
 
 import (
 	"net/http"
 
+	"github.com/HSley13/ndhu-student-hub/internal/config"
+	"github.com/HSley13/ndhu-student-hub/internal/handler"
+	"github.com/HSley13/ndhu-student-hub/internal/middleware"
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
-	"github.com/HSley13/ndhu-student-hub/internal/handler"
-	"github.com/HSley13/ndhu-student-hub/internal/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // New creates and returns a fully-wired chi.Router.
-// It takes the DB pool and JWT secret so it can build the handlers
+// It takes the DB pool and app config so it can build the handlers
 // and auth middleware.
-func New(db *pgxpool.Pool, jwtSecret string) chi.Router {
+func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 	r := chi.NewRouter()
 
 	// ---- Global middleware ----
 
-	// Built-in chi middleware for logging and panic recovery
+	// Built-in chi middleware: real client IP (from nginx's X-Real-IP),
+	// logging, and panic recovery
+	r.Use(chimw.RealIP)
 	r.Use(chimw.Logger)
 	r.Use(chimw.Recoverer)
 
-	// CORS — allow the React frontend (usually localhost:5173 in dev)
+	// CORS — allow only the React frontend origin (FRONTEND_URL)
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   []string{"http://localhost:5173", "http://localhost:3000"},
+		AllowedOrigins:   []string{cfg.FrontendURL},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Content-Type", "Authorization"},
 		AllowCredentials: true, // needed for HTTP-only cookies
@@ -53,7 +57,8 @@ func New(db *pgxpool.Pool, jwtSecret string) chi.Router {
 	}))
 
 	// ---- Instantiate handlers ----
-	authHandler := &handler.AuthHandler{DB: db, JWTSecret: jwtSecret}
+	authHandler := &handler.AuthHandler{DB: db, JWTSecret: cfg.JWTSecret, JWTExpiry: cfg.JWTExpiry}
+	userHandler := &handler.UserHandler{DB: db}
 	deptHandler := &handler.DepartmentHandler{DB: db}
 	postHandler := &handler.PostHandler{DB: db}
 	reviewHandler := &handler.ReviewHandler{DB: db}
@@ -62,7 +67,9 @@ func New(db *pgxpool.Pool, jwtSecret string) chi.Router {
 	progressHandler := &handler.ProgressHandler{DB: db}
 
 	// Auth middleware factory — validates JWT from HTTP-only cookie
-	authMW := middleware.Auth(jwtSecret)
+	authMW := middleware.Auth(cfg.JWTSecret)
+	// Optional variant for public reads that personalize for logged-in viewers
+	optionalAuthMW := middleware.OptionalAuth(cfg.JWTSecret)
 
 	// Rate limiter for auth endpoints: 5 requests/sec with burst of 10
 	authLimiter := middleware.NewRateLimiter(5, 10)
@@ -81,19 +88,29 @@ func New(db *pgxpool.Pool, jwtSecret string) chi.Router {
 		// Auth — get current user (needs JWT)
 		r.With(authMW).Get("/auth/me", authHandler.Me)
 
+		// === User profile (auth required) ===
+		r.Group(func(r chi.Router) {
+			r.Use(authMW)
+			r.Put("/users/me", userHandler.UpdateMe)
+			r.Put("/users/me/language", userHandler.UpdateLanguage)
+			r.Delete("/users/me", userHandler.DeactivateMe)
+		})
+
 		// === Departments / Programs / Courses (public) ===
 		r.Get("/departments", deptHandler.ListDepartments)
 		r.Get("/departments/{id}", deptHandler.GetDepartment)
 		r.Get("/departments/{id}/programs", deptHandler.ListPrograms)
 		r.Get("/programs/{id}", deptHandler.GetProgram)
+		r.Get("/programs/{id}/courses", deptHandler.ListProgramCourses)
 		r.Get("/courses", deptHandler.ListCourses)
+		r.Get("/courses/{code}", deptHandler.GetCourse)
 
 		// === Community Board Categories (public) ===
 		r.Get("/categories", postHandler.ListCategories)
 
 		// === Posts (public read, auth write) ===
-		r.Get("/posts", postHandler.ListPosts)
-		r.Get("/posts/{id}", postHandler.GetPost)
+		r.With(optionalAuthMW).Get("/posts", postHandler.ListPosts)
+		r.With(optionalAuthMW).Get("/posts/{id}", postHandler.GetPost)
 
 		r.Group(func(r chi.Router) {
 			r.Use(authMW)
@@ -108,7 +125,7 @@ func New(db *pgxpool.Pool, jwtSecret string) chi.Router {
 		})
 
 		// === Course Reviews (public read, auth write) ===
-		r.Get("/courses/{code}/reviews", reviewHandler.ListReviews)
+		r.With(optionalAuthMW).Get("/courses/{code}/reviews", reviewHandler.ListReviews)
 
 		r.Group(func(r chi.Router) {
 			r.Use(authMW)
@@ -118,8 +135,9 @@ func New(db *pgxpool.Pool, jwtSecret string) chi.Router {
 		})
 
 		// === Votes (public read for summary, auth write) ===
-		r.Get("/votes", voteHandler.GetVoteSummary)
+		r.With(optionalAuthMW).Get("/votes", voteHandler.GetVoteSummary)
 		r.With(authMW).Post("/votes", voteHandler.CastVote)
+		r.With(authMW).Delete("/votes/{id}", voteHandler.DeleteVote)
 
 		// === Reports (auth required for both) ===
 		r.Group(func(r chi.Router) {
@@ -148,6 +166,7 @@ func New(db *pgxpool.Pool, jwtSecret string) chi.Router {
 
 	// Health check — useful for Docker HEALTHCHECK and load balancers
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte(`{"status":"ok"}`))
 	})

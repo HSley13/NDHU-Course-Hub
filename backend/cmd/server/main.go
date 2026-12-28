@@ -1,16 +1,17 @@
 // Entry point for the NDHU Student Hub backend.
 //
 // What happens on startup:
-//   1. Load config from environment variables (or .env file)
-//   2. Connect to PostgreSQL and verify the connection
-//   3. Build the chi router with all routes and middleware
-//   4. Start the HTTP server with graceful shutdown
+//  1. Load config from environment variables (or .env file)
+//  2. Connect to PostgreSQL and verify the connection
+//  3. Build the chi router with all routes and middleware
+//  4. Start the HTTP server with graceful shutdown
 //
 // Graceful shutdown:
-//   When the process receives SIGINT or SIGTERM (e.g., Ctrl+C or
-//   Docker stop), it stops accepting new connections, waits for
-//   in-flight requests to finish (up to 10 seconds), then exits.
-//   This prevents dropped requests during deploys or restarts.
+//
+//	When the process receives SIGINT or SIGTERM (e.g., Ctrl+C or
+//	Docker stop), it stops accepting new connections, waits for
+//	in-flight requests to finish (up to 10 seconds), then exits.
+//	This prevents dropped requests during deploys or restarts.
 package main
 
 import (
@@ -29,15 +30,21 @@ import (
 
 func main() {
 	// Step 1: Load configuration
-	cfg := config.Load()
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("FATAL: invalid configuration: %v", err)
+	}
+	if cfg.Env == "production" && cfg.JWTSecret == config.DefaultJWTSecret {
+		log.Fatal("FATAL: JWT_SECRET must be set in production")
+	}
 	log.Printf("Starting NDHU Student Hub on port %s", cfg.Port)
 
 	// Step 2: Connect to PostgreSQL
 	//
-	// cfg.DSN() builds the connection string from individual env vars.
+	// cfg.DB.DSN() builds the connection string from individual env vars.
 	// The database.Connect function creates a connection pool and pings
 	// the DB to make sure it's reachable.
-	pool, err := database.Connect(cfg.DSN())
+	pool, err := database.Connect(cfg.DB.DSN())
 	if err != nil {
 		log.Fatalf("FATAL: cannot connect to database: %v", err)
 	}
@@ -48,7 +55,7 @@ func main() {
 	//
 	// router.New() wires every handler to its route and applies
 	// middleware (CORS, rate limiting, JWT auth).
-	r := router.New(pool, cfg.JWTSecret)
+	r := router.New(pool, cfg)
 
 	// Step 4: Start the HTTP server
 	srv := &http.Server{

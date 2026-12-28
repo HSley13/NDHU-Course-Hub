@@ -3,10 +3,15 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // respondJSON writes a JSON response with the given status code.
@@ -51,4 +56,54 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst interface{}) bool {
 // used when building dynamic SQL parameter placeholders like $1, $2.
 func itoa(n int) string {
 	return strconv.Itoa(n)
+}
+
+// PostgreSQL SQLSTATE codes we map to HTTP statuses.
+// Full list: https://www.postgresql.org/docs/current/errcodes-appendix.html
+const (
+	pgUniqueViolation     = "23505"
+	pgForeignKeyViolation = "23503"
+)
+
+// pgErrorCode returns the SQLSTATE of a PostgreSQL error, or "" if err
+// is not one. errors.As unwraps pgx's wrapping to reach *pgconn.PgError.
+func pgErrorCode(err error) string {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		return pgErr.Code
+	}
+	return ""
+}
+
+// isUniqueViolation reports whether err is a UNIQUE constraint failure
+// (e.g. a second review of the same course by the same user).
+func isUniqueViolation(err error) bool {
+	return pgErrorCode(err) == pgUniqueViolation
+}
+
+// isForeignKeyViolation reports whether err is a FOREIGN KEY failure
+// (e.g. enrolling in a program_id that doesn't exist).
+func isForeignKeyViolation(err error) bool {
+	return pgErrorCode(err) == pgForeignKeyViolation
+}
+
+// targetExists checks that a polymorphic target (vote/report) points at a
+// live row. The schema can't enforce this with a FK because target_id may
+// reference different tables, so integrity is enforced here instead
+// (see docs/normalization_analysis.md).
+func targetExists(ctx context.Context, db *pgxpool.Pool, targetType string, targetID int) (bool, error) {
+	var query string
+	switch targetType {
+	case "post":
+		query = `SELECT EXISTS (SELECT 1 FROM post WHERE post_id = $1 AND is_deleted = false)`
+	case "comment":
+		query = `SELECT EXISTS (SELECT 1 FROM comment WHERE comment_id = $1 AND is_deleted = false)`
+	case "review":
+		query = `SELECT EXISTS (SELECT 1 FROM course_review WHERE review_id = $1)`
+	default:
+		return false, nil
+	}
+	var exists bool
+	err := db.QueryRow(ctx, query, targetID).Scan(&exists)
+	return exists, err
 }

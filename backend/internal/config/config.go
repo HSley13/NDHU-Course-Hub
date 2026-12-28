@@ -14,7 +14,7 @@ import (
 // Every field comes from an environment variable.
 type Config struct {
 	Port        string
-	Env         string        // "development" or "production"
+	Env         string // "development" or "production"
 	DB          DatabaseConfig
 	JWTSecret   string
 	JWTExpiry   time.Duration
@@ -40,6 +40,10 @@ func (db DatabaseConfig) DSN() string {
 	)
 }
 
+// DefaultJWTSecret is the development fallback. main refuses to start
+// with it when ENV=production.
+const DefaultJWTSecret = "dev-secret-change-me"
+
 // Load reads environment variables and returns a filled Config.
 // In development it loads from .env first; missing vars fall back to defaults.
 func Load() (*Config, error) {
@@ -62,7 +66,7 @@ func Load() (*Config, error) {
 			Name:     getEnv("DB_NAME", "ndhu_student_hub"),
 			SSLMode:  getEnv("DB_SSLMODE", "disable"),
 		},
-		JWTSecret:   getEnv("JWT_SECRET", "dev-secret-change-me"),
+		JWTSecret:   getEnv("JWT_SECRET", DefaultJWTSecret),
 		JWTExpiry:   jwtExpiry,
 		FrontendURL: getEnv("FRONTEND_URL", "http://localhost:5173"),
 	}, nil
