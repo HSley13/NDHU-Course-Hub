@@ -154,6 +154,22 @@
     "blocked": "Prerequisite warnings",
     "blockedItem": "{{course}} is {{status}} but still needs {{missing}}"
   },
+  "audit": {
+    "tab": "Graduation audit",
+    "overviewTab": "Overview",
+    "summary": "{{complete}} of {{programs}} programs complete · {{credits}} distinct credits earned",
+    "complete": "Complete",
+    "incomplete": "Incomplete",
+    "creditsShort": "{{count}} more credits needed",
+    "creditsDone": "Credit requirement met",
+    "missingRequired": "Required courses still missing",
+    "noMissing": "All required courses done",
+    "inProgress": "In progress now",
+    "shared": "Courses shared between your programs",
+    "sharedHint": "Same course listed in several programs — it counts once toward your total credits.",
+    "sharedItem": "{{codes}} · counts for {{programs}}",
+    "empty": "Enroll in a program to see your graduation audit."
+  },
   "board": {
     "title": "Community Board",
     "newPost": "New post",

@@ -61,6 +61,7 @@ export const api = {
   course: (code) => get(`/courses/${code}`),
   prerequisites: (code) => get(`/courses/${code}/prerequisites`),
   planner: () => get('/planner'),
+  audit: () => get('/audit'),
 
   // Academic progress
   enrollments: () => get('/enrollments'),
