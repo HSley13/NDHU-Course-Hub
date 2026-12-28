@@ -16,7 +16,9 @@ export function markdownExcerpt(md, maxLength = 200) {
     .replace(/^\s*\[[ xX]\]\s+/gm, '') // task list boxes
     .replace(/^\s*\|?(\s*:?-+:?\s*\|)+\s*$/gm, ' ') // table separator rows
     .replace(/\|/g, ' ') // table cell pipes
-    .replace(/(\*\*|__|~~|\*|_)(\S(?:.*?\S)?)\1/g, '$2') // emphasis
+    .replace(/(\*\*|~~|\*)(\S(?:.*?\S)?)\1/g, '$2') // * / ** / ~~ emphasis
+    // _ / __ emphasis only at word boundaries, so CSIE_202 or snake_case survive
+    .replace(/(^|[^\w])(__|_)(\S(?:.*?\S)?)\2(?!\w)/g, '$1$3')
     .replace(/\s+/g, ' ')
     .trim()
 
