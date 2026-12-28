@@ -3,6 +3,8 @@ package router
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -74,4 +76,64 @@ func TestPrerequisiteIntegrity(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestGetPrerequisites(t *testing.T) {
+	type prereqResp struct {
+		Prerequisites []struct {
+			CourseCode string `json:"course_code"`
+			Depth      int    `json:"depth"`
+			Met        *bool  `json:"met"`
+		} `json:"prerequisites"`
+		Unlocks []struct {
+			CourseCode string `json:"course_code"`
+		} `json:"unlocks"`
+		AllMet *bool `json:"all_met"`
+	}
+
+	t.Run("full chain with depths, anonymous", func(t *testing.T) {
+		var r prereqResp
+		newClient(t).expect(http.StatusOK, "GET", "/courses/csie_203/prerequisites", nil, &r)
+		got := []string{}
+		for _, p := range r.Prerequisites {
+			got = append(got, fmt.Sprintf("%s@%d", p.CourseCode, p.Depth))
+			if p.Met != nil {
+				t.Errorf("met should be null for anonymous viewers, got %v", *p.Met)
+			}
+		}
+		want := "[CSIE_202@1 CSIE_102@2 CSIE_101@3]"
+		if fmt.Sprint(got) != want || r.AllMet != nil {
+			t.Errorf("chain = %v (all_met %v), want %s and null", got, r.AllMet, want)
+		}
+	})
+
+	t.Run("unlocks and no prerequisites", func(t *testing.T) {
+		var r prereqResp
+		newClient(t).expect(http.StatusOK, "GET", "/courses/CSIE_101/prerequisites", nil, &r)
+		if len(r.Prerequisites) != 0 || len(r.Unlocks) != 1 || r.Unlocks[0].CourseCode != "CSIE_102" {
+			t.Errorf("CSIE_101 = %+v", r)
+		}
+	})
+
+	t.Run("met flags for a logged-in student", func(t *testing.T) {
+		c, _ := registered(t)
+		c.expect(http.StatusCreated, "POST", "/completions",
+			map[string]string{"course_code": "CSIE_101", "status": "completed"}, nil)
+		c.expect(http.StatusCreated, "POST", "/completions",
+			map[string]string{"course_code": "CSIE_102", "status": "in_progress"}, nil) // not completed → not met
+
+		var r prereqResp
+		c.expect(http.StatusOK, "GET", "/courses/CSIE_203/prerequisites", nil, &r)
+		met := map[string]bool{}
+		for _, p := range r.Prerequisites {
+			met[p.CourseCode] = p.Met != nil && *p.Met
+		}
+		if !met["CSIE_101"] || met["CSIE_102"] || met["CSIE_202"] || r.AllMet == nil || *r.AllMet {
+			t.Errorf("met = %v, all_met = %v", met, r.AllMet)
+		}
+	})
+
+	t.Run("unknown course", func(t *testing.T) {
+		newClient(t).expect(http.StatusNotFound, "GET", "/courses/NOPE_1/prerequisites", nil, nil)
+	})
 }
