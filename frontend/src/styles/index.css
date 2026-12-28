@@ -50,6 +50,33 @@
   @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium;
 }
 
+/* ---- Rendered Markdown (posts, comments) ----
+   Hand-written instead of @tailwindcss/typography: a dozen rules cover what
+   students write, and every color comes from the theme so dark mode works. */
+@layer components {
+  .markdown { @apply text-slate-700 break-words; }
+  .markdown > * + * { @apply mt-3; }
+  .markdown h1, .markdown h2, .markdown h3,
+  .markdown h4, .markdown h5, .markdown h6 { @apply font-semibold text-slate-900; }
+  .markdown h1 { @apply text-xl; }
+  .markdown h2 { @apply text-lg; }
+  .markdown h3 { @apply text-base; }
+  .markdown a { @apply text-accent underline underline-offset-2; }
+  .markdown ul { @apply list-disc pl-6; }
+  .markdown ol { @apply list-decimal pl-6; }
+  .markdown li + li { @apply mt-1; }
+  .markdown input[type="checkbox"] { @apply mr-1.5 align-middle; }
+  .markdown li:has(> input[type="checkbox"]) { @apply list-none -ml-5; }
+  .markdown blockquote { @apply border-l-4 border-slate-200 pl-3 text-slate-500; }
+  .markdown code { @apply rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.85em]; }
+  .markdown pre { @apply overflow-x-auto rounded-lg bg-slate-100 p-3 text-sm; }
+  .markdown pre code { @apply bg-transparent p-0; }
+  .markdown hr { @apply border-slate-200; }
+  .markdown table { @apply block overflow-x-auto text-sm; }
+  .markdown th, .markdown td { @apply border border-slate-200 px-2 py-1 text-left; }
+  .markdown th { @apply bg-slate-100 font-semibold; }
+}
+
 /* ---- Dark mode ----
    Enabled by a "dark" class on <html> (see src/utils/theme.js), so the
    choice can follow the OS or be forced by the user.
