@@ -8,6 +8,7 @@ import { ErrorBox, Loading, TimeAgo } from '../components/ui'
 import VoteButtons from '../components/VoteButtons'
 import ReportButton from '../components/ReportButton'
 import Markdown from '../components/Markdown'
+import MarkdownEditor from '../components/MarkdownEditor'
 import { PostMeta } from './BoardPage'
 
 /** Turns the API's flat comment list into a tree via parent_comment_id. */
@@ -114,7 +115,7 @@ function EditPostForm({ post, onDone, onCancel }) {
     <form onSubmit={submit} className="mt-3 space-y-3">
       <ErrorBox error={error} />
       <input className="input" required maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t('board.postTitle')} />
-      <textarea className="input" required rows={6} value={body} onChange={(e) => setBody(e.target.value)} aria-label={t('board.body')} />
+      <MarkdownEditor required rows={6} value={body} onChange={setBody} aria-label={t('board.body')} />
       <div className="flex justify-end gap-2">
         <button type="button" className="btn-secondary" onClick={onCancel}>{t('common.cancel')}</button>
         <button type="submit" className="btn-primary">{t('common.save')}</button>
@@ -148,8 +149,8 @@ function CommentForm({ postId, parentId, onDone, onCancel, autoFocus }) {
   return (
     <form onSubmit={submit} className="card space-y-2">
       <ErrorBox error={error} />
-      <textarea className="input" rows={parentId ? 2 : 3} required autoFocus={autoFocus}
-        placeholder={t('board.writeComment')} value={body} onChange={(e) => setBody(e.target.value)} />
+      <MarkdownEditor rows={parentId ? 2 : 3} required autoFocus={autoFocus}
+        placeholder={t('board.writeComment')} value={body} onChange={setBody} aria-label={t('board.writeComment')} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="flex items-center gap-2 text-sm text-slate-600">
           <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
@@ -198,7 +199,7 @@ function CommentNode({ comment: c, postId, onChange }) {
             </div>
             {editing ? (
               <form onSubmit={save} className="mt-2 space-y-2">
-                <textarea className="input" rows={2} required value={body} onChange={(e) => setBody(e.target.value)} />
+                <MarkdownEditor rows={2} required value={body} onChange={setBody} aria-label={t('common.edit')} />
                 <div className="flex justify-end gap-2">
                   <button type="button" className="btn-secondary" onClick={() => setEditing(false)}>{t('common.cancel')}</button>
                   <button type="submit" className="btn-primary">{t('common.save')}</button>

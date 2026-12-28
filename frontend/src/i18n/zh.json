@@ -165,6 +165,12 @@
       "other": "其他"
     }
   },
+  "markdown": {
+    "write": "撰寫",
+    "preview": "預覽",
+    "hint": "支援 Markdown 語法",
+    "nothing": "沒有可預覽的內容。"
+  },
   "profile": {
     "title": "個人資料",
     "saved": "已儲存。",

@@ -6,6 +6,7 @@ import { useAsync } from '../utils/useAsync'
 import { useAuth } from '../utils/AuthContext'
 import { currentLang, localized } from '../i18n'
 import { ErrorBox, Loading, LoginPrompt, PageTitle } from '../components/ui'
+import MarkdownEditor from '../components/MarkdownEditor'
 
 const ACADEMICS_CATEGORY = 5 // "Academics" — default when posting about a course
 
@@ -80,7 +81,7 @@ export default function NewPostPage() {
         </div>
         <div>
           <label className="label" htmlFor="body">{t('board.body')}</label>
-          <textarea id="body" required rows={8} className="input" value={form.body} onChange={set('body')} />
+          <MarkdownEditor id="body" required rows={8} value={form.body} onChange={(body) => setForm({ ...form, body })} />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="flex items-center gap-2 text-sm text-slate-600">

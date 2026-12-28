@@ -165,6 +165,12 @@
       "other": "Other"
     }
   },
+  "markdown": {
+    "write": "Write",
+    "preview": "Preview",
+    "hint": "Markdown supported",
+    "nothing": "Nothing to preview."
+  },
   "profile": {
     "title": "Profile",
     "saved": "Profile saved.",
