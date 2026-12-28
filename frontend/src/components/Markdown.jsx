@@ -8,8 +8,12 @@
 //   - Images are rendered as links: arbitrary remote images would let a post
 //     track readers (or embed huge files).
 //   - External links open in a new tab without leaking window.opener.
+//
+// remark-breaks keeps single line breaks (like GitHub comments), so text
+// written before Markdown support still reads the same.
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import remarkBreaks from 'remark-breaks'
 
 const components = {
   a: ({ node, href, children, ...props }) => {
@@ -30,7 +34,7 @@ const components = {
 export default function Markdown({ children, className = '' }) {
   return (
     <div className={`markdown ${className}`}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml components={components}>
+      <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]} skipHtml components={components}>
         {children || ''}
       </ReactMarkdown>
     </div>

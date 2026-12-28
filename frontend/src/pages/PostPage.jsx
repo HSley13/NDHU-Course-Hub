@@ -7,6 +7,7 @@ import { useAuth } from '../utils/AuthContext'
 import { ErrorBox, Loading, TimeAgo } from '../components/ui'
 import VoteButtons from '../components/VoteButtons'
 import ReportButton from '../components/ReportButton'
+import Markdown from '../components/Markdown'
 import { PostMeta } from './BoardPage'
 
 /** Turns the API's flat comment list into a tree via parent_comment_id. */
@@ -56,7 +57,7 @@ export default function PostPage() {
           ) : (
             <>
               <h1 className="mt-2 text-xl font-semibold text-slate-900">{p.title}</h1>
-              <p className="mt-3 whitespace-pre-line text-slate-700">{p.body}</p>
+              <Markdown className="mt-3">{p.body}</Markdown>
               {p.updated_at !== p.created_at && <p className="mt-2 text-xs text-slate-400">({t('common.edited')})</p>}
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 {p.is_mine && (
@@ -204,7 +205,7 @@ function CommentNode({ comment: c, postId, onChange }) {
                 </div>
               </form>
             ) : (
-              <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{c.body}</p>
+              <Markdown className="mt-1 text-sm">{c.body}</Markdown>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <VoteButtons targetType="comment" targetId={c.comment_id} score={c.score} userVote={c.user_vote} />
