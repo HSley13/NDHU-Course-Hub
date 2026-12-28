@@ -53,6 +53,8 @@ A bilingual (English / 中文) campus community platform for National Dong Hwa U
 - Upvote / downvote system (one vote per user per target; voting the other way flips it)
 - Report system for moderation (spam, harassment, misinformation, etc.)
 - Soft deletes — posts and comments are marked `is_deleted`, not removed
+- **Search** ranked by relevance: English stemming ("studying" finds "study"), Chinese substrings
+  (`期中考`), and typo tolerance ("algoritm" finds Algorithm Design and Analysis), with matches highlighted
 
 ### ⭐ Course Reviews
 - Structured ratings: overall (1-5), difficulty (1-5), workload (1-5)
@@ -157,6 +159,7 @@ Full documentation lives in the `docs/` folder:
 - **Partial indexes**: PostgreSQL `WHERE` clauses on indexes to skip deleted/inactive rows
 - **Recursive queries**: `WITH RECURSIVE` walks the prerequisite graph; a trigger uses the same technique to reject cycles
 - **Views**: `course_equivalence` derives same-course pairs instead of storing them
+- **Search indexes**: a weighted full-text *expression* index (no stored tsvector, so `post` stays in 3NF) plus `pg_trgm` trigram indexes; a test checks via `EXPLAIN` that the planner uses them at 20k rows
 - **Set operations & HAVING**: the audit computes missing courses as `required EXCEPT done` and shared courses with `GROUP BY … HAVING COUNT(DISTINCT program_id) > 1`
 
 ---
@@ -206,7 +209,13 @@ Base URL: `http://localhost:8080/api/v1`
 | GET    | `/audit`                           | Graduation audit across my programs | Yes |
 
 `GET /courses` filters: `department_id`, `program_id`, `year`, `semester`,
-`required=true|false`, and `q` (matches code, English or Chinese name).
+`required=true|false`, and `q` (matches code or either name as a substring, or
+the English name fuzzily).
+
+`GET /posts?q=` matches full-text (English stemming), substrings (needed for
+Chinese), or fuzzy (trigram) matches; with `q`, `sort` defaults to `relevance`
+(`new` and `top` still work). Fuzzy matching needs a trigram word similarity of
+0.6, so a dropped letter in a very short word may not match.
 
 ### Academic Progress (Enrollment & Completion)
 
