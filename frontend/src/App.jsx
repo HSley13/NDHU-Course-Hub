@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import { Empty } from './components/ui'
 import { useTranslation } from 'react-i18next'
+import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import CoursesPage from './pages/CoursesPage'
@@ -20,6 +21,7 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
+        <Route index element={<HomePage />} />
         <Route path="/courses" element={<CoursesPage />} />
         <Route path="/courses/:code" element={<CourseDetailPage />} />
         <Route path="/progress" element={<ProgressPage />} />
