@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import CoursesPage from './pages/CoursesPage'
+import CourseDetailPage from './pages/CourseDetailPage'
 
 function NotFound() {
   const { t } = useTranslation()
@@ -16,6 +17,7 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/courses" element={<CoursesPage />} />
+        <Route path="/courses/:code" element={<CourseDetailPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="*" element={<NotFound />} />

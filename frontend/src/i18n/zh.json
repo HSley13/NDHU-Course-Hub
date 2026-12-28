@@ -74,6 +74,7 @@
     "year": "年級",
     "semester": "學期",
     "type": "類別",
+    "creditsLabel": "學分",
     "required": "必修",
     "elective": "選修",
     "searchPlaceholder": "以課號或名稱搜尋（中文 / English）",

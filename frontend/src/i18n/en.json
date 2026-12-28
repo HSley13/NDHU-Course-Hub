@@ -74,6 +74,7 @@
     "year": "Year",
     "semester": "Semester",
     "type": "Type",
+    "creditsLabel": "Credits",
     "required": "Required",
     "elective": "Elective",
     "searchPlaceholder": "Search by code or name (English / 中文)",
