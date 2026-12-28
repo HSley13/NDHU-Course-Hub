@@ -125,7 +125,7 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 		})
 
 		// === Course Reviews (public read, auth write) ===
-		r.Get("/courses/{code}/reviews", reviewHandler.ListReviews)
+		r.With(optionalAuthMW).Get("/courses/{code}/reviews", reviewHandler.ListReviews)
 
 		r.Group(func(r chi.Router) {
 			r.Use(authMW)
