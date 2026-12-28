@@ -66,6 +66,7 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 	reportHandler := &handler.ReportHandler{DB: db}
 	progressHandler := &handler.ProgressHandler{DB: db}
 	plannerHandler := &handler.PlannerHandler{DB: db}
+	auditHandler := &handler.AuditHandler{DB: db}
 
 	// Auth middleware factory — validates JWT from HTTP-only cookie
 	authMW := middleware.Auth(cfg.JWTSecret)
@@ -166,6 +167,7 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 
 			// Course planning
 			r.Get("/planner", plannerHandler.GetPlanner)
+			r.Get("/audit", auditHandler.GetAudit)
 		})
 	})
 
