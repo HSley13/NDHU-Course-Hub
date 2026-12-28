@@ -286,6 +286,29 @@ CREATE TRIGGER trg_prerequisite_no_cycle
     BEFORE INSERT OR UPDATE ON course_prerequisite
     FOR EACH ROW EXECUTE FUNCTION prevent_prerequisite_cycle();
 
+-- =====================
+-- 14. BOOKMARK
+-- =====================
+-- A student saves a post to read later. M:N between user and post.
+CREATE TABLE bookmark (
+    user_id     INT         NOT NULL REFERENCES "user"(user_id) ON DELETE CASCADE,
+    post_id     INT         NOT NULL REFERENCES post(post_id) ON DELETE CASCADE,
+    created_at  TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, post_id)
+);
+
+-- =====================
+-- 15. COURSE_FOLLOW
+-- =====================
+-- A student follows a course to see its new discussions and reviews in a
+-- personal feed. M:N between user and course.
+CREATE TABLE course_follow (
+    user_id     INT         NOT NULL REFERENCES "user"(user_id) ON DELETE CASCADE,
+    course_id   INT         NOT NULL REFERENCES course(course_id) ON DELETE CASCADE,
+    created_at  TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, course_id)
+);
+
 -- =============================================================
 -- INDEXES
 -- =============================================================
@@ -353,6 +376,11 @@ CREATE INDEX idx_course_search_trgm ON course
 -- Prerequisites: "which courses does this one unlock?" (reverse lookup;
 -- the primary key already covers lookups by course_id)
 CREATE INDEX idx_prereq_reverse ON course_prerequisite(prereq_course_id);
+
+-- Bookmarks / follows: the primary keys cover "my bookmarks / my follows";
+-- these cover the other direction (cascading deletes, the feed's course join)
+CREATE INDEX idx_bookmark_post ON bookmark(post_id);
+CREATE INDEX idx_follow_course ON course_follow(course_id);
 
 -- =============================================================
 -- VIEWS

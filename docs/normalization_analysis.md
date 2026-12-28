@@ -310,6 +310,23 @@ None of these non-key attributes depend on each other — `grade` doesn't determ
 | user_enrollment ★ | ✓   | ✓   | ✓   | ✓    | 2 candidate keys |
 | course_completion ★| ✓   | ✓   | ✓   | ✓    | 2 candidate keys, derived fields NOT stored |
 | course_prerequisite| ✓   | ✓   | ✓   | ✓    | all-key, acyclic by trigger |
+| bookmark          | ✓   | ✓   | ✓   | ✓    | composite key, M:N |
+| course_follow     | ✓   | ✓   | ✓   | ✓    | composite key, M:N |
+
+### 14. bookmark / 15. course_follow
+
+**Attributes:** (user_id, post_id, created_at) and (user_id, course_id, created_at)
+
+**Candidate keys:** (user_id, post_id) and (user_id, course_id) respectively.
+
+**Functional dependencies:** (user_id, post_id) → created_at, and likewise for
+follows. The only determinant is the whole key, and `created_at` depends on the
+full key (when *this* user saved *this* post), not on either part alone, so there
+are no partial dependencies (2NF) or transitive dependencies (3NF).
+
+**Verdict: BCNF** ✓
+
+---
 
 ### Search indexes and normal form
 
@@ -346,4 +363,4 @@ being stored, which would create update anomalies when a prerequisite changes.
 
 `course_equivalence(course_id, equivalent_course_id)` pairs courses with the same English name in the same department. It is a **view**, not a table: the pairs are fully determined by `course.name_en` and `program.department_id`, so storing them would duplicate that information and create an update anomaly (renaming a course would require fixing the pairs by hand). Views add no stored attributes, so they do not affect the normal-form analysis.
 
-**All 13 tables satisfy BCNF.** The only intentional denormalization is the college columns in the department table, which avoids an unnecessary join for a stable 1:1 mapping.
+**All 15 tables satisfy BCNF.** The only intentional denormalization is the college columns in the department table, which avoids an unnecessary join for a stable 1:1 mapping.

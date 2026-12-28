@@ -150,6 +150,23 @@ The seeded relationships are curated from the course sequence (I → II courses 
 Programming → Data Structures → Algorithms), not an official NDHU list.
 
 
+### 14. Bookmark — Saved Posts
+- **user_id** (PK, FK → User)
+- **post_id** (PK, FK → Post)
+- created_at (TIMESTAMP, default CURRENT_TIMESTAMP)
+
+**Why this entity exists:** User ↔ Post "saves" is many-to-many, with the save
+time as a relationship attribute (used to order the saved list).
+
+### 15. CourseFollow — Followed Courses
+- **user_id** (PK, FK → User)
+- **course_id** (PK, FK → Course)
+- created_at (TIMESTAMP, default CURRENT_TIMESTAMP)
+
+**Why this entity exists:** User ↔ Course "follows" is many-to-many; a student's
+feed shows new posts and reviews for the courses they follow.
+
+
 ## Relationships
 
 1. User → Department: Many-to-One (optional)
@@ -221,6 +238,12 @@ Programming → Data Structures → Algorithms), not an official NDHU list.
     - A course may require several courses and unlock several
     - The prerequisite graph must be acyclic
 
+19. User → Post (bookmark): Many-to-Many, via Bookmark
+    - A user can save many posts; a post can be saved by many users
+
+20. User → Course (follow): Many-to-Many, via CourseFollow
+    - A user can follow many courses; a course can have many followers
+
 
 ## Cardinality Summary
 
@@ -244,6 +267,8 @@ Programming → Data Structures → Algorithms), not an official NDHU list.
 | User ↔ CourseCompletion ★   | 1:N         |
 | Course ↔ CourseCompletion ★ | 1:N         |
 | Course ↔ Course (prereq)    | M:N (self)  |
+| User ↔ Post (bookmark)      | M:N         |
+| User ↔ Course (follow)      | M:N         |
 
 
 ## Business Rules / Constraints
@@ -262,3 +287,4 @@ Programming → Data Structures → Algorithms), not an official NDHU list.
 12. ★ **Progress calculation**: credits_completed / required_credits computed at query time, not stored (avoids stale data)
 13. **Course equivalence**: courses in the same department with the same English name (e.g. BM_E111 / BM_E201 "Statistics II") are the same real course listed in two programs; completing either one counts for both. Derived by the `course_equivalence` view, never stored.
 14. **Acyclic prerequisites**: no course may (directly or transitively) require itself — CHECK for the direct case, a trigger with a recursive query for longer cycles. A prerequisite counts as met when the student completed it or an equivalent course.
+15. **One bookmark / follow per pair**: PRIMARY KEY(user_id, post_id) and (user_id, course_id); saving or following twice is a no-op. Deleted (soft-deleted) posts are hidden from saved lists.

@@ -125,9 +125,9 @@ The professor can `docker compose up` and have the full system running.
 
 Full documentation lives in the `docs/` folder:
 
-- **[`docs/er_design.md`](docs/er_design.md)** — 13 entities, all attributes, relationships, cardinalities, and business rules
+- **[`docs/er_design.md`](docs/er_design.md)** — 15 entities, all attributes, relationships, cardinalities, and business rules
 - **[`docs/schema.sql`](docs/schema.sql)** — Complete PostgreSQL DDL with constraints, indexes, and seed data
-- **[`docs/normalization_analysis.md`](docs/normalization_analysis.md)** — BCNF verification for all 13 tables
+- **[`docs/normalization_analysis.md`](docs/normalization_analysis.md)** — BCNF verification for all 15 tables
 - **[`data/ndhu_curricula.json`](data/ndhu_curricula.json)** — Curriculum data for 3 departments, 12 programs, 152 courses
 - **[`data/seed.sql`](data/seed.sql)** — SQL seed script for departments, programs, courses, and categories
 - **[`data/prerequisites.sql`](data/prerequisites.sql)** — 16 curated prerequisite pairs (not official)
@@ -142,6 +142,8 @@ Full documentation lives in the `docs/` folder:
 | Course            | Individual courses with credits and scheduling|
 | UserEnrollment    | Student ↔ Program registration                |
 | CoursePrerequisite| Course → Course requirement (acyclic)         |
+| Bookmark          | Student ↔ saved Post                          |
+| CourseFollow      | Student ↔ followed Course (feed)              |
 | CourseCompletion   | Student ↔ Course progress tracking            |
 | Category          | Community board categories (6 bilingual)      |
 | Post              | Community posts with anonymity toggle         |
