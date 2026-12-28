@@ -1,7 +1,7 @@
-// Bookmarks (saved posts) and course follows.
+// Bookmarks — saved posts.
 //
-// Both are simple M:N tables keyed by (user, target). Saving or following
-// uses PUT so repeating it is harmless: 201 the first time, 200 after.
+// bookmark is a simple M:N table keyed by (user_id, post_id). Saving uses
+// PUT so repeating it is harmless: 201 the first time, 200 after.
 package handler
 
 import (
@@ -15,7 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// BookmarkHandler holds the DB pool for bookmark and follow endpoints.
+// BookmarkHandler holds the DB pool for bookmark endpoints.
 type BookmarkHandler struct {
 	DB *pgxpool.Pool
 }
