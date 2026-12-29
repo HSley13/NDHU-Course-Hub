@@ -70,7 +70,6 @@
     "displayName": "Display name",
     "department": "Department",
     "year": "Year of study",
-    "program": "Enroll in program",
     "noAccount": "No account yet?",
     "haveAccount": "Already have an account?",
     "emailDomainError": "Use your student ID address (9 characters before @gms.ndhu.edu.tw). Staff addresses can’t register.",
@@ -122,7 +121,6 @@
     "title": "My Academic Progress",
     "loginPrompt": "Log in to track your academic progress.",
     "noEnrollments": "You're not enrolled in any program yet.",
-    "enrollIn": "Enroll in a program",
     "enroll": "Enroll",
     "unenroll": "Drop program",
     "confirmUnenroll": "Drop this program? Your course records are kept.",
@@ -262,5 +260,19 @@
     "dismiss": "Dismiss",
     "close": "Close reports",
     "confirmRemove": "Remove this content and resolve its reports?"
+  },
+  "tracks": {
+    "core": "Core programs",
+    "coreFollowed": "You’re following all of your department’s required programs.",
+    "followCore": "Follow my core program",
+    "followCore_other": "Follow my {{count}} core programs",
+    "track": "Elective track",
+    "later": "Not chosen yet — most students choose their track in year 3, so you can decide later.",
+    "chooseTrack": "Choose a track",
+    "choose": "Choose",
+    "cohortNote": "Only the tracks offered to students who entered in {{year}} are listed.",
+    "other": "Add another program (e.g. a minor)",
+    "notOffered": "not offered to your year",
+    "noDepartment": "Set your department in your profile to follow its core programs."
   }
 }

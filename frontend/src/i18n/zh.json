@@ -70,7 +70,6 @@
     "displayName": "顯示名稱",
     "department": "系所",
     "year": "年級",
-    "program": "加入學程",
     "noAccount": "還沒有帳號？",
     "haveAccount": "已經有帳號了？",
     "emailDomainError": "請使用學號信箱（@gms.ndhu.edu.tw 前為 9 碼學號），教職員信箱無法註冊。",
@@ -122,7 +121,6 @@
     "title": "我的修課進度",
     "loginPrompt": "登入以追蹤你的修課進度。",
     "noEnrollments": "你尚未加入任何學程。",
-    "enrollIn": "加入學程",
     "enroll": "加入",
     "unenroll": "退出學程",
     "confirmUnenroll": "確定退出此學程？你的修課紀錄會保留。",
@@ -262,5 +260,19 @@
     "dismiss": "駁回",
     "close": "結案",
     "confirmRemove": "確定要移除此內容並結案所有檢舉嗎？"
+  },
+  "tracks": {
+    "core": "核心學程",
+    "coreFollowed": "已追蹤本系所有必修學程。",
+    "followCore": "追蹤核心學程",
+    "followCore_other": "追蹤 {{count}} 個核心學程",
+    "track": "專業選修學程",
+    "later": "尚未選擇 — 多數同學在大三選擇學程，可以之後再決定。",
+    "chooseTrack": "選擇學程",
+    "choose": "選擇",
+    "cohortNote": "僅列出 {{year}} 學年度入學可選的學程。",
+    "other": "加入其他學程（例如輔系或副修）",
+    "notOffered": "你的入學年度不適用",
+    "noDepartment": "請在個人檔案設定系所，以追蹤本系核心學程。"
   }
 }
