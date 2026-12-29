@@ -75,7 +75,7 @@ func scanProgram(row pgx.Row) (model.Program, error) {
 func (h *DepartmentHandler) ListDepartments(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.DB.Query(
 		r.Context(),
-		`SELECT department_id, name_en, name_zh, college_en, college_zh
+		`SELECT department_id, name_en, name_zh, college_en, college_zh, student_id_code
 		 FROM department
 		 ORDER BY department_id`,
 	)
@@ -89,7 +89,7 @@ func (h *DepartmentHandler) ListDepartments(w http.ResponseWriter, r *http.Reque
 	departments := []model.Department{}
 	for rows.Next() {
 		var d model.Department
-		if err := rows.Scan(&d.DepartmentID, &d.NameEN, &d.NameZH, &d.CollegeEN, &d.CollegeZH); err != nil {
+		if err := rows.Scan(&d.DepartmentID, &d.NameEN, &d.NameZH, &d.CollegeEN, &d.CollegeZH, &d.StudentIDCode); err != nil {
 			log.Printf("ERROR scanning department: %v", err)
 			continue
 		}
@@ -107,10 +107,10 @@ func (h *DepartmentHandler) GetDepartment(w http.ResponseWriter, r *http.Request
 	var d model.Department
 	err := h.DB.QueryRow(
 		r.Context(),
-		`SELECT department_id, name_en, name_zh, college_en, college_zh
+		`SELECT department_id, name_en, name_zh, college_en, college_zh, student_id_code
 		 FROM department WHERE department_id = $1`,
 		id,
-	).Scan(&d.DepartmentID, &d.NameEN, &d.NameZH, &d.CollegeEN, &d.CollegeZH)
+	).Scan(&d.DepartmentID, &d.NameEN, &d.NameZH, &d.CollegeEN, &d.CollegeZH, &d.StudentIDCode)
 	if err != nil {
 		respondError(w, http.StatusNotFound, "department not found")
 		return

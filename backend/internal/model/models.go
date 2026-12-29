@@ -49,6 +49,8 @@ type Department struct {
 	NameZH       string `json:"name_zh"`
 	CollegeEN    string `json:"college_en"`
 	CollegeZH    string `json:"college_zh"`
+	// StudentIDCode is the 系所代碼 in digits 5-6 of its students' IDs
+	StudentIDCode *string `json:"student_id_code"`
 }
 
 // =====================
