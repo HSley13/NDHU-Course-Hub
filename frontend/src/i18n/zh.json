@@ -303,5 +303,18 @@
     "commentPlaceholder": "加上留言（選填）…",
     "reposted": "{{name}} 轉發了",
     "removed": "原始貼文已被移除。"
+  },
+  "media": {
+    "add": "照片／影片",
+    "remove": "移除",
+    "uploading": "上傳中 {{count}}…",
+    "limits": "最多 {{max}} 個 · 圖片 ≤ 10 MB · MP4/WebM ≤ 50 MB",
+    "tooMany": "最多只能附加 {{max}} 個。",
+    "imageTooLarge": "圖片最大 10 MB",
+    "videoTooLarge": "影片最大 50 MB",
+    "badType": "僅支援 JPEG、PNG、GIF、WebP 圖片與 MP4、WebM 影片",
+    "more": "+{{count}}",
+    "gallery": "照片與影片",
+    "bodyOptional": "附加照片或影片時，文字可省略。"
   }
 }

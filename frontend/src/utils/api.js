@@ -36,6 +36,17 @@ function qs(params = {}) {
   return entries.length ? '?' + new URLSearchParams(entries).toString() : ''
 }
 
+/** Uploads one file as multipart form data (the browser sets the boundary). */
+async function upload(file) {
+  const form = new FormData()
+  form.append('file', file)
+  const res = await fetch(BASE + '/uploads', { method: 'POST', credentials: 'same-origin', body: form })
+  const text = await res.text()
+  const data = text ? JSON.parse(text) : null
+  if (!res.ok) throw new ApiError(res.status, data?.error || res.statusText)
+  return data
+}
+
 const get = (path, params) => request('GET', path + qs(params))
 const post = (path, body = {}) => request('POST', path, body)
 const put = (path, body = {}) => request('PUT', path, body)
@@ -83,6 +94,8 @@ export const api = {
   createPost: (data) => post('/posts', data),
   updatePost: (id, data) => put(`/posts/${id}`, data),
   deletePost: (id) => del(`/posts/${id}`),
+  uploadMedia: upload,
+  deleteUpload: (id) => del(`/uploads/${id}`),
   repost: (id, data) => post(`/posts/${id}/repost`, data),
   unrepost: (id) => del(`/posts/${id}/repost`),
   addComment: (postId, data) => post(`/posts/${postId}/comments`, data),
