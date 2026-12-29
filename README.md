@@ -23,17 +23,20 @@ live in the database itself, the data stays correct no matter how it is written.
 
 ## Features
 
-| | |
-|---|---|
-| 🎓 **Course catalog** | 207 courses from 13 programs in CSIE, Finance and Business Management, with filters, bilingual names and typo-tolerant search. |
-| 📊 **Progress & graduation audit** | Required programs are followed at sign-up, and you pick your elective track later from the tracks offered to your cohort. See credits per program, the courses you're still missing, and what you can take next. |
-| 🔗 **Prerequisite chains** | Every course shows what it requires and what it unlocks. Planned courses whose prerequisites aren't done get a warning. |
-| ⭐ **Course reviews** | Overall, difficulty and workload ratings; one review per course, optionally anonymous. |
-| 💬 **Community board** | Markdown posts with photos and videos, threaded comments, likes, reposts, hashtags with weekly trends, saved posts, student-created categories and per-post anonymity. |
-| 🔎 **Search that understands Chinese** | English stemming (*studying* → *study*), Chinese substrings (`期中考`) and typos (*algoritm*), ranked by relevance. |
-| 🛡️ **Moderation** | Reports are grouped per post in a moderator queue; removing or dismissing a post closes all its reports at once. |
-| 🌐 **Bilingual, light & dark** | Switch the whole interface between English and 中文, in a system, light or dark theme. |
-| 🔒 **Students only** | Sign-up requires a student ID email (`411221407@gms.ndhu.edu.tw`). Degree, entry year and department are derived from the ID. |
+- **Progress and graduation audit.** Required programs are followed at sign-up, and you pick your
+  elective track later from the tracks offered to your cohort. See credits per program, the courses
+  you're still missing, and what you can take next.
+- **Prerequisite chains.** Every course shows what it requires and what it unlocks. Planned courses
+  whose prerequisites aren't done get a warning.
+- **Course reviews.** Overall, difficulty and workload ratings; one review per course, optionally anonymous.
+- **Community board.** Markdown posts with photos and videos, threaded comments, likes, reposts,
+  hashtags with weekly trends, saved posts, student-created categories and per-post anonymity.
+- **Search that understands Chinese.** English stemming (*studying* finds *study*), Chinese
+  substrings (`期中考`) and typos (*algoritm*), ranked by relevance.
+- **Moderation.** Reports are grouped per post in a moderator queue; removing or dismissing a post
+  closes all its reports at once.
+- **Students only.** Sign-up requires an NDHU student ID email; degree, entry year and department
+  are derived from the ID.
 
 ## Screenshots
 
@@ -164,4 +167,4 @@ scripts/    seed, demo data and backup scripts
 ---
 
 <sub>Database Systems (CSIE30600) term project, National Dong Hwa University, Fall 2026, by
-Sley Hortès (洪士奕, 411221407). Curriculum data comes from NDHU's official department pages.</sub>
+Sley Hortès (洪士奕). Curriculum data comes from NDHU's official department pages.</sub>
