@@ -36,6 +36,10 @@ CREATE TABLE department (
 -- program_type distinguishes required core programs from elective tracks.
 -- Example: CSIE has "Fundamental Program" (required) and
 --          "Multimedia & Intelligent Computing" (elective_track).
+-- offered_from / offered_until: the entry years (民國, inclusive) whose
+--   students may choose this program; NULL means no bound. Curricula
+--   change by cohort: CSIE students who entered up to 113 choose between
+--   two tracks, those from 114 on get the new IT & Intelligent Systems one.
 CREATE TYPE program_type_enum AS ENUM ('required', 'elective_track');
 
 CREATE TABLE program (
@@ -44,7 +48,10 @@ CREATE TABLE program (
     name_en         VARCHAR(200)        NOT NULL,
     name_zh         VARCHAR(200)        NOT NULL,
     required_credits INT               NOT NULL CHECK (required_credits >= 0),
-    program_type    program_type_enum   NOT NULL
+    program_type    program_type_enum   NOT NULL,
+    offered_from    INT,
+    offered_until   INT,
+    CHECK (offered_from <= offered_until)
 );
 
 -- =====================
@@ -243,6 +250,12 @@ CREATE TABLE report (
 -- A user can be enrolled in multiple programs simultaneously
 -- (e.g., CSIE Fundamental + Multimedia track).
 -- This powers the academic progress dashboard.
+--
+-- Track rules (trigger below). Every department's curriculum is: its
+-- required programs plus ONE elective track (or a minor elsewhere), so a
+-- student may follow at most one elective track per department, and only
+-- a track offered to their entry year. Students usually pick it in year 3;
+-- until then they follow just the required programs.
 CREATE TABLE user_enrollment (
     enrollment_id   SERIAL      PRIMARY KEY,
     user_id         INT         NOT NULL REFERENCES "user"(user_id) ON DELETE CASCADE,
@@ -251,6 +264,50 @@ CREATE TABLE user_enrollment (
     is_active       BOOLEAN     NOT NULL DEFAULT TRUE,
     UNIQUE (user_id, program_id)
 );
+
+-- A rule spanning several rows and tables (a student's other enrollments,
+-- the program's department, the user's entry year) can't be a CHECK, so a
+-- trigger enforces it. Locking the user's row first serializes concurrent
+-- enrollments by the same student, so two requests can't each pick a
+-- different track. Errors use SQLSTATE 23514 (check_violation); the HINT
+-- tells the API which rule failed.
+CREATE FUNCTION check_track_enrollment() RETURNS trigger AS $$
+DECLARE
+    prog    program%ROWTYPE;
+    entry   INT;
+    current VARCHAR(20);
+BEGIN
+    SELECT * INTO prog FROM program WHERE program_id = NEW.program_id;
+    IF NOT FOUND OR prog.program_type <> 'elective_track' THEN
+        RETURN NEW;  -- required programs are unrestricted; the FK reports unknown ones
+    END IF;
+
+    SELECT entry_year INTO entry FROM "user" WHERE user_id = NEW.user_id FOR UPDATE;
+
+    IF entry < COALESCE(prog.offered_from, entry) OR entry > COALESCE(prog.offered_until, entry) THEN
+        RAISE EXCEPTION 'the % track is not offered to students who entered in %', prog.name_en, entry
+            USING ERRCODE = 'check_violation', HINT = 'track_not_offered';
+    END IF;
+
+    SELECT e.program_id INTO current
+    FROM user_enrollment e
+    JOIN program p ON p.program_id = e.program_id
+    WHERE e.user_id = NEW.user_id
+      AND e.program_id <> NEW.program_id
+      AND p.department_id = prog.department_id
+      AND p.program_type = 'elective_track';
+    IF FOUND THEN
+        RAISE EXCEPTION 'already following the % track; leave it before choosing another', current
+            USING ERRCODE = 'check_violation', HINT = 'one_track';
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_check_track_enrollment
+    BEFORE INSERT OR UPDATE OF program_id, user_id ON user_enrollment
+    FOR EACH ROW EXECUTE FUNCTION check_track_enrollment();
 
 -- =====================
 -- 12. COURSE_COMPLETION ★ NEW

@@ -32,6 +32,7 @@
 - name_zh (VARCHAR, NOT NULL)
 - required_credits (INT) — nullable if varies
 - program_type (ENUM: 'required', 'elective_track')
+- offered_from, offered_until (INT, nullable) — entry years (民國) whose students may choose it; CHECK offered_from <= offered_until
 
 ### 4. Course
 - **course_id** (PK, SERIAL)
@@ -289,6 +290,7 @@ feed shows new posts and reviews for the courses they follow.
 7. **Language field on posts**: indicates the language the content was written in (not a translation)
 8. **UI language preference**: stored on User, determines interface language (labels, buttons, navigation)
 9. ★ **One enrollment per program per user**: UNIQUE(user_id, program_id)
+9a. **One elective track per department, from your cohort's curriculum**: a student follows the department's required programs plus at most one elective track, which must be offered to their entry year (CSIE ≤113: Multimedia & Intelligent Computing or Network & System; ≥114: Information Technology & Intelligent Systems). It spans several tables, so a trigger (`check_track_enrollment`) enforces it, locking the student's row so concurrent requests can't pick two tracks. The track can be chosen later — first- and second-year students usually follow only the required programs.
 10. ★ **One completion record per course per user**: UNIQUE(user_id, course_id)
 11. ★ **Completion status enum**: must be 'completed', 'in_progress', or 'planned'
 12. ★ **Progress calculation**: credits_completed / required_credits computed at query time, not stored (avoids stale data)
