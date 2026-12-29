@@ -79,18 +79,7 @@ characteristic \textit{Recursive Union} over a \textit{WorkTable Scan} (Section~
 \begin{figure}[t]
 \centering
 \resizebox{\columnwidth}{!}{%
-\begin{tikzpicture}[font=\sffamily\scriptsize,
-  c/.style={draw=accent, fill=accent!8, rounded corners=2pt, minimum width=16mm, minimum height=7mm, align=center},
-  e/.style={-{Stealth[length=2mm]}, draw=black!70, thick},
-  bad/.style={-{Stealth[length=2mm]}, draw=red!75!black, thick, dashed}]
-\node[c] (a) at (0,0)   {CSIE\_101\\Programming I};
-\node[c] (b) at (2.05,0) {CSIE\_102\\Programming II};
-\node[c] (d) at (4.1,0) {CSIE\_202\\Data Structures};
-\node[c] (f) at (6.15,0) {CSIE\_203\\Algorithms};
-\draw[e] (f) -- (d); \draw[e] (d) -- (b); \draw[e] (b) -- (a);
-\draw[bad] (a.south) .. controls +(0,-1.1) and +(0,-1.1) .. node[below, text=red!75!black]{rejected: CSIE\_101 is reachable from CSIE\_203} (f.south);
-\node[font=\sffamily\tiny, text=black!60] at (3.1,0.75) {arrow: ``requires''};
-\end{tikzpicture}}
+\input{figures/prereq-chain}}
 \caption{A prerequisite chain. Adding the dashed edge (Programming~I requires Algorithms) would
 close a cycle; the trigger detects that the new edge's head is reachable from its tail and aborts
 the insertion.}
@@ -262,20 +251,7 @@ generated \code{entry\_year}, so a 113 student cannot choose the 114 track and v
 
 \begin{figure}[t]
 \centering
-\begin{tikzpicture}[font=\sffamily\scriptsize, x=1cm, y=0.62cm,
-  ev/.style={fill=white, inner sep=1pt, align=left, font=\sffamily\tiny}]
-\draw[thick, accent] (0,0.6) node[above]{Session A} -- (0,-6.2);
-\draw[thick, black!60] (3.9,0.6) node[above]{Session B} -- (3.9,-6.2);
-\node[ev, anchor=west] at (0.1,0) {BEGIN; INSERT track MIC};
-\node[ev, anchor=west] at (0.1,-0.8) {trigger: lock user row \\ sees 0 other tracks $\checkmark$};
-\node[ev, anchor=east] at (3.8,-2.0) {BEGIN; INSERT track NS};
-\node[ev, anchor=east] at (3.8,-2.8) {trigger: lock user row};
-\draw[line width=2pt, red!70!black] (3.9,-3.2) -- (3.9,-4.5);
-\node[ev, anchor=east, text=red!70!black] at (3.8,-3.85) {waits (503 ms)};
-\node[ev, anchor=west] at (0.1,-4.6) {COMMIT};
-\draw[-{Stealth}, black!60] (0.05,-4.75) -- (3.85,-4.95);
-\node[ev, anchor=east] at (3.8,-5.5) {re-reads: MIC exists \\ \textbf{ERROR 23514}, rollback};
-\end{tikzpicture}
+\input{figures/write-skew}
 \caption{Write skew prevented. Without the row lock both sessions would see zero tracks and both
 would commit, leaving the student on two tracks.}
 \label{fig:skew}
