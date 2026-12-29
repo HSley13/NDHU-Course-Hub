@@ -1,0 +1,91 @@
+\section{Application Design}
+\label{sec:application}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize,
+  box/.style={draw=accent, fill=accent!8, rounded corners=2pt, minimum width=27mm, minimum height=7mm, align=center},
+  mw/.style={draw=black!50, fill=white, minimum width=25mm, minimum height=4mm, font=\sffamily\tiny},
+  a/.style={-{Stealth[length=1.8mm]}, thick, draw=black!70}]
+\node[box] (br) at (0,0) {Browser / phone\\React SPA (Vite)};
+\node[box] (ng) at (0,-1.35) {nginx\\static files + reverse proxy};
+\node[box, minimum height=30mm, minimum width=30mm, anchor=north] (api) at (0,-2.3) {};
+\node[font=\sffamily\scriptsize\bfseries, anchor=north] at (api.north) {Go API (chi)};
+\node[mw] (m1) at (0,-3.0) {RealIP · Logger · Recoverer};
+\node[mw] (m2) at (0,-3.5) {CORS · rate limiter (auth)};
+\node[mw] (m3) at (0,-4.0) {JWT cookie auth};
+\node[mw] (m4) at (0,-4.5) {handlers (61 routes)};
+\node[mw] (m5) at (0,-5.0) {pgx connection pool};
+\node[box] (pg) at (-1.6,-6.5) {PostgreSQL 16\\18 relations};
+\node[box] (st) at (1.6,-6.5) {Object storage\\(disk; S3-ready)};
+\draw[a] (br) -- node[right, font=\sffamily\tiny]{HTTPS, JSON, cookie} (ng);
+\draw[a] (ng) -- node[right, font=\sffamily\tiny]{/api/*} (api.north);
+\draw[a] (m5.south) -- (pg.north);
+\draw[a] (m4.east) -| node[right, pos=.7, font=\sffamily\tiny]{uploads} (st.north);
+\begin{scope}[on background layer]
+\node[draw=black!40, dashed, rounded corners, fit=(ng)(api)(pg)(st), inner sep=6pt, label={[font=\sffamily\tiny, text=black!60]south:docker compose: 3 containers + 2 volumes}] {};
+\end{scope}
+\end{tikzpicture}
+\caption{Architecture. All business rules live in PostgreSQL or in the handlers; the client is
+presentation only.}
+\label{fig:arch}
+\end{figure}
+
+Figure~\ref{fig:arch} shows the three tiers. The client is a React single-page application; the
+server is a Go program built on the \code{chi} router and the \code{pgx} PostgreSQL driver;
+PostgreSQL~16 stores all structured data, and uploaded files live in an object store behind a
+three-method interface (\code{Save}, \code{Open}, \code{Delete}) whose current implementation is a
+directory, so a cloud store such as Amazon S3 can replace it without touching any handler.
+
+\subsection{REST interface}
+The API exposes 61 routes under \code{/api/v1}, organized by resource (\code{/courses},
+\code{/posts}, \code{/enrollments}, \code{/likes/\{type\}/\{id\}}, \ldots). Conventions are uniform:
+errors are \code{\{"error": "message"\}} with a meaningful status (400 validation, 401 not logged
+in, 403 not a moderator, 404 missing or not yours, 409 conflict, 413 too large, 415 wrong file
+type, 429 rate-limited); lists are never \code{null}; idempotent operations (save, follow, like)
+use \code{PUT}. Database errors are translated by SQLSTATE: 23505 (unique violation) becomes 409,
+23503 (foreign-key violation) becomes 400 or 404, and 23514 raised by our triggers carries the
+trigger's own human-readable message to the user. Error detection is therefore layered: the
+browser validates for convenience, the handler validates for clear messages, and the schema
+validates for correctness.
+
+\subsection{Security}
+\begin{itemize}\setlength\itemsep{1pt}
+\item \textbf{Passwords} are hashed with bcrypt~\cite{provos1999} at cost 12 (about 250\,ms per
+  hash on our machine, visible in the test logs), slowing offline guessing; passwords longer than
+  bcrypt's 72-byte limit are rejected rather than silently truncated.
+\item \textbf{Sessions} are HS256-signed JWTs~\cite{rfc7519} in an \code{HttpOnly},
+  \code{SameSite=Lax} cookie: JavaScript cannot read the token (XSS cannot steal it), and
+  cross-site form posts do not carry it (CSRF). The verifier pins the algorithm, defeating
+  \code{alg: none} substitution.
+\item \textbf{SQL injection} is impossible by construction: every value is a bound parameter;
+  identifiers are never built from input.
+\item \textbf{Brute force}: login and registration are rate-limited per client IP with a token
+  bucket (5 requests/s, burst 10).
+\item \textbf{Moderator rights} are read from the database on every request rather than embedded
+  in the token, so revoking them takes effect immediately.
+\item \textbf{User content}: Markdown is rendered to React elements with raw HTML disabled, so a
+  post cannot inject script. Uploaded files are typed by \emph{content sniffing}, never by name, and
+  served with \code{X-Content-Type-Options: nosniff} and a sandboxing Content-Security-Policy; an
+  SVG or a renamed executable is rejected with 415.
+\item \textbf{Least privilege}: the API container runs as an unprivileged user; the database port
+  is not published outside the Docker network.
+\end{itemize}
+
+\subsection{Client}
+The client is organized by page (catalog, course detail, progress, board, post, saved,
+moderation, profile). All strings come from translation files (266 keys in each language; a test
+asserts both languages define exactly the same keys), and catalog entities carry both
+\code{name\_en} and \code{name\_zh}, so switching language never refetches data. Toggles such as
+like, save and follow update the screen \emph{optimistically} and roll back if the request fails,
+reconciling with the count returned by the server. Pages are loaded on demand, which halves the
+initial download to 276\,kB (92\,kB compressed).
+
+\subsection{Media pipeline}
+An upload streams to a temporary file and is renamed into place only when complete, so a
+half-written file is never visible. The server reads the first 512 bytes to detect the type, applies
+the per-type limit (10\,MB images, 50\,MB videos), stores the file under a random 128-bit name and
+records a \tbl{media} row. Files are served with HTTP range support, so a phone can seek within a
+video without downloading it. A pending upload is visible only to its uploader; media of a deleted
+post stop being served, because visibility is decided by a join with the owning post or comment on
+every request.
