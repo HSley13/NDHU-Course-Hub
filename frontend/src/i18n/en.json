@@ -290,5 +290,10 @@
   "likes": {
     "like": "Like",
     "unlike": "Unlike"
+  },
+  "hashtags": {
+    "trending": "Trending this week",
+    "showing": "Posts tagged",
+    "clear": "Clear"
   }
 }

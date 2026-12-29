@@ -84,7 +84,9 @@ const postSelect = `SELECT p.post_id, p.user_id, u.username, u.display_name,
 	  WHERE cm.post_id = p.post_id AND cm.is_deleted = false) AS comment_count,
 	EXISTS (SELECT 1 FROM content_like l
 	        WHERE l.target_type = 'post' AND l.target_id = p.post_id AND l.user_id = $1) AS liked,
-	EXISTS (SELECT 1 FROM bookmark bm WHERE bm.post_id = p.post_id AND bm.user_id = $1) AS is_bookmarked
+	EXISTS (SELECT 1 FROM bookmark bm WHERE bm.post_id = p.post_id AND bm.user_id = $1) AS is_bookmarked,
+	ARRAY(SELECT h.name FROM post_hashtag ph JOIN hashtag h ON h.tag_id = ph.tag_id
+	      WHERE ph.post_id = p.post_id ORDER BY h.name COLLATE "C") AS hashtags
 	FROM post p
 	JOIN "user" u ON u.user_id = p.user_id
 	LEFT JOIN course c ON c.course_id = p.course_id`
@@ -97,7 +99,7 @@ func scanPost(row pgx.Row, viewerID int) (model.Post, error) {
 		&p.PostID, &p.UserID, &author.Username, &author.DisplayName,
 		&p.CategoryID, &p.CourseID, &p.CourseCode, &p.Title, &p.Body,
 		&p.IsAnonymous, &p.Language, &p.CreatedAt, &p.UpdatedAt,
-		&p.LikeCount, &p.CommentCount, &p.Liked, &p.IsBookmarked,
+		&p.LikeCount, &p.CommentCount, &p.Liked, &p.IsBookmarked, &p.Hashtags,
 	)
 	if err != nil {
 		return p, err
@@ -119,7 +121,7 @@ func (h *PostHandler) getPost(ctx context.Context, postID, viewerID int) (model.
 }
 
 // ListPosts returns a page of posts, newest first by default.
-// GET /api/v1/posts?category_id=3&course_code=CSIE_202&q=exam&sort=new|top|relevance&page=1&limit=20
+// GET /api/v1/posts?category_id=3&course_code=CSIE_202&tag=期中考&q=exam&sort=new|top|relevance&page=1&limit=20
 //
 // With q, sort defaults to relevance.
 //
@@ -156,6 +158,12 @@ func (h *PostHandler) ListPosts(w http.ResponseWriter, r *http.Request) {
 	if code := params.Get("course_code"); code != "" {
 		query += ` AND c.course_code = $` + itoa(argIdx)
 		args = append(args, strings.ToUpper(code))
+		argIdx++
+	}
+	if tag := normalizeTag(params.Get("tag")); tag != "" {
+		query += ` AND EXISTS (SELECT 1 FROM post_hashtag ph JOIN hashtag h ON h.tag_id = ph.tag_id
+		                       WHERE ph.post_id = p.post_id AND h.name = $` + itoa(argIdx) + `)`
+		args = append(args, tag)
 		argIdx++
 	}
 	q := strings.TrimSpace(params.Get("q"))
@@ -368,9 +376,19 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 		courseID = &id
 	}
 
+	// The post and its hashtags are written in one transaction
+	ctx := r.Context()
+	tx, err := h.DB.Begin(ctx)
+	if err != nil {
+		log.Printf("ERROR starting post transaction: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to create post")
+		return
+	}
+	defer tx.Rollback(ctx) // no-op after Commit
+
 	var postID int
-	err := h.DB.QueryRow(
-		r.Context(),
+	err = tx.QueryRow(
+		ctx,
 		`INSERT INTO post (user_id, category_id, course_id, title, body, is_anonymous, language)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7)
 		 RETURNING post_id`,
@@ -382,6 +400,16 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		log.Printf("ERROR creating post: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to create post")
+		return
+	}
+	if err := syncHashtags(ctx, tx, postID, title+"\n"+body); err != nil {
+		log.Printf("ERROR tagging post: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to create post")
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		log.Printf("ERROR committing post: %v", err)
 		respondError(w, http.StatusInternalServerError, "failed to create post")
 		return
 	}
@@ -437,23 +465,45 @@ func (h *PostHandler) UpdatePost(w http.ResponseWriter, r *http.Request) {
 		req.Body = &b
 	}
 
-	tag, err := h.DB.Exec(
-		r.Context(),
+	// Re-tag from the updated text in the same transaction
+	ctx := r.Context()
+	tx, err := h.DB.Begin(ctx)
+	if err != nil {
+		log.Printf("ERROR starting post transaction: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to update post")
+		return
+	}
+	defer tx.Rollback(ctx) // no-op after Commit
+
+	var title, body string
+	err = tx.QueryRow(
+		ctx,
 		`UPDATE post
 		 SET title = COALESCE($1, title),
 		     body = COALESCE($2, body),
 		     is_anonymous = COALESCE($3, is_anonymous),
 		     updated_at = NOW()
-		 WHERE post_id = $4 AND user_id = $5 AND is_deleted = false`,
+		 WHERE post_id = $4 AND user_id = $5 AND is_deleted = false
+		 RETURNING title, body`,
 		req.Title, req.Body, req.IsAnonymous, postID, userID,
-	)
+	).Scan(&title, &body)
+	if errors.Is(err, pgx.ErrNoRows) {
+		respondError(w, http.StatusNotFound, "post not found or not yours")
+		return
+	}
 	if err != nil {
 		log.Printf("ERROR updating post: %v", err)
 		respondError(w, http.StatusInternalServerError, "failed to update post")
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		respondError(w, http.StatusNotFound, "post not found or not yours")
+	if err := syncHashtags(ctx, tx, postID, title+"\n"+body); err != nil {
+		log.Printf("ERROR tagging post: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to update post")
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		log.Printf("ERROR committing post: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to update post")
 		return
 	}
 

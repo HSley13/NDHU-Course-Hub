@@ -406,6 +406,26 @@ CREATE TABLE course_follow (
     PRIMARY KEY (user_id, course_id)
 );
 
+-- =====================
+-- 16. HASHTAG / POST_HASHTAG
+-- =====================
+-- #tags written in a post's title or body (e.g. #期中考, #hualien).
+-- Names are stored lowercase so #Hualien and #hualien are one tag.
+-- post_hashtag is M:N between post and hashtag. It is derived from the
+-- post text, kept in sync by the API in the same transaction that writes
+-- the post, so it can't drift; it exists to make "posts tagged X" and
+-- "trending tags" index lookups instead of text scans.
+CREATE TABLE hashtag (
+    tag_id      SERIAL      PRIMARY KEY,
+    name        VARCHAR(50) NOT NULL UNIQUE CHECK (name <> '' AND name = lower(name))
+);
+
+CREATE TABLE post_hashtag (
+    post_id     INT         NOT NULL REFERENCES post(post_id) ON DELETE CASCADE,
+    tag_id      INT         NOT NULL REFERENCES hashtag(tag_id) ON DELETE CASCADE,
+    PRIMARY KEY (post_id, tag_id)
+);
+
 -- =============================================================
 -- INDEXES
 -- =============================================================
@@ -484,6 +504,9 @@ CREATE INDEX idx_prereq_reverse ON course_prerequisite(prereq_course_id);
 -- these cover the other direction (cascading deletes, the feed's course join)
 CREATE INDEX idx_bookmark_post ON bookmark(post_id);
 CREATE INDEX idx_follow_course ON course_follow(course_id);
+
+-- Hashtags: posts with a given tag (the PK covers "tags of a post")
+CREATE INDEX idx_post_hashtag_tag ON post_hashtag(tag_id);
 
 -- =============================================================
 -- VIEWS

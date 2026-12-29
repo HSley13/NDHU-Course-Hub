@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -576,4 +577,65 @@ func TestEquivalentCoursesCountInEveryProgram(t *testing.T) {
 		`SELECT COUNT(*) FROM course_equivalence WHERE course_id <> equivalent_course_id`).Scan(&n); err != nil || n != 50 {
 		t.Errorf("non-trivial equivalence pairs = %d (err %v), want 50 (25 pairs, both directions)", n, err)
 	}
+}
+
+// ---- Hashtags ----
+
+func TestHashtags(t *testing.T) {
+	c, _ := registered(t)
+	userSeq++
+	tag := fmt.Sprintf("exam%d", userSeq) // unique per run, so counts are exact
+
+	var a, b map[string]interface{}
+	c.expect(http.StatusCreated, "POST", "/posts", map[string]interface{}{
+		"category_id": 1, "title": "Midterm #" + tag, "body": "Good luck #期中考 #" + strings.ToUpper(tag),
+	}, &a)
+	c.expect(http.StatusCreated, "POST", "/posts", map[string]interface{}{
+		"category_id": 2, "title": "Another", "body": "also #" + tag + " and `#notatag`",
+	}, &b)
+	if got := fmt.Sprint(a["hashtags"]); got != fmt.Sprintf("[%s 期中考]", tag) {
+		t.Errorf("hashtags = %s", got)
+	}
+
+	tagged := func(tagParam string) []map[string]interface{} {
+		var board struct {
+			Posts []map[string]interface{} `json:"posts"`
+		}
+		newClient(t).expect(http.StatusOK, "GET", "/posts?tag="+url.QueryEscape(tagParam), nil, &board)
+		return board.Posts
+	}
+	if n := len(tagged("#" + strings.ToUpper(tag))); n != 2 {
+		t.Errorf("posts tagged %s = %d, want 2 (case-insensitive, # optional)", tag, n)
+	}
+
+	t.Run("editing re-tags the post", func(t *testing.T) {
+		var p map[string]interface{}
+		c.expect(http.StatusOK, "PUT", fmt.Sprintf("/posts/%d", int(b["post_id"].(float64))),
+			map[string]string{"body": "changed my mind #other" + tag}, &p)
+		if fmt.Sprint(p["hashtags"]) != fmt.Sprintf("[other%s]", tag) {
+			t.Errorf("after edit: %v", p["hashtags"])
+		}
+		if n := len(tagged(tag)); n != 1 {
+			t.Errorf("posts tagged %s after edit = %d, want 1", tag, n)
+		}
+	})
+
+	t.Run("trending counts live posts", func(t *testing.T) {
+		var trending []map[string]interface{}
+		newClient(t).expect(http.StatusOK, "GET", "/hashtags/trending?limit=50", nil, &trending)
+		counts := map[string]float64{}
+		for _, h := range trending {
+			counts[h["name"].(string)] = h["post_count"].(float64)
+		}
+		if counts[tag] != 1 || counts["other"+tag] != 1 {
+			t.Errorf("trending = %v", trending)
+		}
+		c.expect(http.StatusOK, "DELETE", fmt.Sprintf("/posts/%d", int(a["post_id"].(float64))), nil, nil)
+		newClient(t).expect(http.StatusOK, "GET", "/hashtags/trending?limit=50", nil, &trending)
+		for _, h := range trending {
+			if h["name"] == tag {
+				t.Errorf("deleted posts must not count: %v", h)
+			}
+		}
+	})
 }

@@ -56,6 +56,7 @@ A bilingual (English / 中文) campus community platform for National Dong Hwa U
 - **Markdown** in posts and comments (GFM tables, task lists, code) with a Write / Preview editor — raw HTML is never rendered
 - Threaded replies (self-referencing comment → parent_comment)
 - **Likes** (♥) on posts and comments, Instagram-style; “Top” sorts by likes
+- **Hashtags**: `#tags` in posts (any script, e.g. `#期中考`) become links; filter the board by tag and see the week's trending tags
 - Report system (spam, harassment, misinformation, etc.) with a **moderation queue**: moderators see reported
   content grouped by target (report count, reasons, notes, real author even when anonymous) and remove or dismiss it
 - Soft deletes — posts and comments are marked `is_deleted`, not removed
@@ -248,6 +249,8 @@ Chinese), or fuzzy (trigram) matches; with `q`, `sort` defaults to `relevance`
 | GET    | `/categories`                      | List board categories          | No      |
 | POST   | `/categories`                      | Create a category (`name_en` and/or `name_zh`, `description`) | Yes |
 | GET    | `/posts`                           | List posts (filter, search, sort, page) | No |
+| GET    | `/posts?tag=期中考`                 | Posts with a hashtag (case-insensitive, `#` optional) | No |
+| GET    | `/hashtags/trending?limit=10`      | Most-used tags on live posts in the last 7 days | No |
 | GET    | `/posts/:id`                       | Get post with comments         | No      |
 | POST   | `/posts`                           | Create a post                  | Yes     |
 | PUT    | `/posts/:id`                       | Edit own post                  | Yes     |

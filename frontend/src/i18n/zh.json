@@ -290,5 +290,10 @@
   "likes": {
     "like": "按讚",
     "unlike": "收回讚"
+  },
+  "hashtags": {
+    "trending": "本週熱門標籤",
+    "showing": "標籤",
+    "clear": "清除"
   }
 }

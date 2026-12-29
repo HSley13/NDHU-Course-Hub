@@ -174,6 +174,14 @@ time as a relationship attribute (used to order the saved list).
 **Why this entity exists:** User ↔ Course "follows" is many-to-many; a student's
 feed shows new posts and reviews for the courses they follow.
 
+### 16. Hashtag / PostHashtag
+- Hashtag: **tag_id** (PK, SERIAL), name (VARCHAR(50), UNIQUE, stored lowercase)
+- PostHashtag: **post_id** (PK, FK → Post), **tag_id** (PK, FK → Hashtag)
+
+**Why these exist:** Post ↔ Hashtag is many-to-many. The tags come from `#words`
+in the post text; storing the pairs makes "posts tagged #x" and "trending tags"
+index lookups. The API rewrites a post's tags in the same transaction as the post.
+
 
 ## Relationships
 
@@ -282,6 +290,7 @@ feed shows new posts and reviews for the courses they follow.
 | Course ↔ Course (prereq)    | M:N (self)  |
 | User ↔ Post (bookmark)      | M:N         |
 | User ↔ Course (follow)      | M:N         |
+| Post ↔ Hashtag              | M:N         |
 
 
 ## Business Rules / Constraints
@@ -301,6 +310,7 @@ feed shows new posts and reviews for the courses they follow.
 12. ★ **Progress calculation**: credits_completed / required_credits computed at query time, not stored (avoids stale data)
 13. **Course equivalence**: courses in the same department with the same English name (e.g. BM_E111 / BM_E201 "Statistics II") are the same real course listed in two programs; completing either one counts for both. Derived by the `course_equivalence` view, never stored.
 14. **Acyclic prerequisites**: no course may (directly or transitively) require itself — CHECK for the direct case, a trigger with a recursive query for longer cycles. A prerequisite counts as met when the student completed it or an equivalent course.
+18. **Hashtags**: `#word` in a post's title or body (letters/digits/underscore, any script, at least one letter, ≤ 50 characters, ≤ 30 per post; not inside code). Case-insensitive: stored lowercase.
 15. **One bookmark / follow per pair**: PRIMARY KEY(user_id, post_id) and (user_id, course_id); saving or following twice is a no-op. Deleted (soft-deleted) posts are hidden from saved lists.
 17. **Student-created categories**: any logged-in student can create a category (names unique ignoring case, at most 3 per student per day). Moderators can delete any category; one that still has posts must name another category to move them to, done in one transaction.
 16. **Moderation**: only users with is_moderator see the report queue. A decision closes every pending report on the same target at once: "remove" soft-deletes the post/comment (reviews have no soft delete, so they are deleted) and marks the reports 'resolved'; "dismiss" leaves the content and marks them 'dismissed'. Moderators see the real author even of anonymous content — the reason user_id is stored on anonymous items.
