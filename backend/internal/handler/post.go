@@ -75,7 +75,7 @@ const (
 
 // postSelect is the shared SELECT for posts. $1 is always the viewer's
 // user_id (0 when logged out) and is used for liked and is_bookmarked.
-const postSelect = `SELECT p.post_id, p.user_id, u.username, u.display_name,
+var postSelect = `SELECT p.post_id, p.user_id, u.username, u.display_name,
 	p.category_id, p.course_id, c.course_code, p.title, p.body,
 	p.is_anonymous, p.language, p.created_at, p.updated_at,
 	(SELECT COUNT(*) FROM content_like l
@@ -91,7 +91,8 @@ const postSelect = `SELECT p.post_id, p.user_id, u.username, u.display_name,
 	(SELECT COUNT(*) FROM post rp
 	  WHERE rp.repost_of_id = p.post_id AND rp.is_deleted = false) AS repost_count,
 	EXISTS (SELECT 1 FROM post rp
-	        WHERE rp.repost_of_id = p.post_id AND rp.user_id = $1 AND rp.is_deleted = false) AS reposted
+	        WHERE rp.repost_of_id = p.post_id AND rp.user_id = $1 AND rp.is_deleted = false) AS reposted,
+	` + mediaJSON("post_id", "p.post_id") + ` AS media
 	FROM post p
 	JOIN "user" u ON u.user_id = p.user_id
 	LEFT JOIN course c ON c.course_id = p.course_id`
@@ -105,7 +106,7 @@ func scanPost(row pgx.Row, viewerID int) (model.Post, error) {
 		&p.CategoryID, &p.CourseID, &p.CourseCode, &p.Title, &p.Body,
 		&p.IsAnonymous, &p.Language, &p.CreatedAt, &p.UpdatedAt,
 		&p.LikeCount, &p.CommentCount, &p.Liked, &p.IsBookmarked, &p.Hashtags,
-		&p.RepostOfID, &p.RepostCount, &p.Reposted,
+		&p.RepostOfID, &p.RepostCount, &p.Reposted, &p.Media,
 	)
 	if err != nil {
 		return p, err
@@ -326,7 +327,8 @@ func (h *PostHandler) GetPost(w http.ResponseWriter, r *http.Request) {
 		          WHERE l.target_type = 'comment' AND l.target_id = cm.comment_id),
 		        EXISTS (SELECT 1 FROM content_like l
 		                WHERE l.target_type = 'comment' AND l.target_id = cm.comment_id
-		                  AND l.user_id = $2)
+		                  AND l.user_id = $2),
+		        `+mediaJSON("comment_id", "cm.comment_id")+`
 		 FROM comment cm
 		 JOIN "user" u ON u.user_id = cm.user_id
 		 WHERE cm.post_id = $1
@@ -350,7 +352,7 @@ func (h *PostHandler) GetPost(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(
 			&c.CommentID, &c.PostID, &c.UserID, &author.Username, &author.DisplayName,
 			&c.ParentCommentID, &c.Body, &c.IsAnonymous, &c.IsDeleted,
-			&c.CreatedAt, &c.UpdatedAt, &c.LikeCount, &c.Liked,
+			&c.CreatedAt, &c.UpdatedAt, &c.LikeCount, &c.Liked, &c.Media,
 		); err != nil {
 			log.Printf("ERROR scanning comment: %v", err)
 			continue
@@ -358,6 +360,7 @@ func (h *PostHandler) GetPost(w http.ResponseWriter, r *http.Request) {
 		author.UserID = c.UserID
 		if c.IsDeleted {
 			c.Body = "" // placeholder for a deleted comment that still has replies
+			c.Media = []model.Media{}
 		} else if !c.IsAnonymous {
 			c.Author = &author
 		}
@@ -383,9 +386,10 @@ func validateText(s string, max int) (string, bool) {
 // POST /api/v1/posts
 // Body: {"category_id": 1, "title": "...", "body": "...", "is_anonymous": false,
 //
-//	"course_code": "CSIE_202", "language": "en"}
+//	"course_code": "CSIE_202", "language": "en", "media_ids": [12, 13]}
 //
-// course_code and language are optional.
+// course_code, language and media_ids are optional; with media the body
+// may be empty (a photo post).
 func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r.Context())
 
@@ -396,6 +400,7 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 		IsAnonymous bool    `json:"is_anonymous"`
 		CourseCode  *string `json:"course_code"`
 		Language    string  `json:"language"`
+		MediaIDs    []int   `json:"media_ids"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
@@ -403,8 +408,15 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 
 	title, okTitle := validateText(req.Title, maxTitleLen)
 	body, okBody := validateText(req.Body, maxBodyLen)
+	if !okBody && body == "" && len(req.MediaIDs) > 0 {
+		okBody = true // a photo or video post needs no text
+	}
 	if !okTitle || !okBody {
-		respondError(w, http.StatusBadRequest, "title (max 300 chars) and body are required")
+		respondError(w, http.StatusBadRequest, "title (max 300 chars) and body (or a photo/video) are required")
+		return
+	}
+	if len(req.MediaIDs) > maxPostMedia {
+		respondError(w, http.StatusBadRequest, "a post can have at most 10 photos or videos")
 		return
 	}
 	if req.Language == "" {
@@ -459,6 +471,15 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := syncHashtags(ctx, tx, postID, title+"\n"+body); err != nil {
 		log.Printf("ERROR tagging post: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to create post")
+		return
+	}
+	if err := attachMedia(ctx, tx, "post_id", postID, userID, req.MediaIDs); err != nil {
+		if errors.Is(err, errInvalidMedia) {
+			respondError(w, http.StatusBadRequest, "media_ids must be your own uploads, not yet posted")
+			return
+		}
+		log.Printf("ERROR attaching media: %v", err)
 		respondError(w, http.StatusInternalServerError, "failed to create post")
 		return
 	}
@@ -593,6 +614,13 @@ func (h *PostHandler) DeletePost(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, map[string]string{"message": "post deleted"})
 }
 
+// commentMedia loads a comment's photos and videos.
+func (h *PostHandler) commentMedia(ctx context.Context, commentID int) ([]model.Media, error) {
+	media := []model.Media{}
+	err := h.DB.QueryRow(ctx, `SELECT `+mediaJSON("comment_id", "$1::int"), commentID).Scan(&media)
+	return media, err
+}
+
 // commentReturning is the RETURNING list shared by comment writes.
 const commentReturning = `RETURNING comment_id, post_id, user_id, parent_comment_id,
 	body, is_anonymous, is_deleted, created_at, updated_at`
@@ -607,9 +635,10 @@ func scanCommentRow(row pgx.Row) (model.Comment, error) {
 
 // CreateComment adds a comment to a post.
 // POST /api/v1/posts/{id}/comments
-// Body: {"body": "...", "is_anonymous": false, "parent_comment_id": null}
+// Body: {"body": "...", "is_anonymous": false, "parent_comment_id": null, "media_ids": [14]}
 //
-// A reply's parent must be a live comment on the same post.
+// A reply's parent must be a live comment on the same post. With media the
+// body may be empty.
 func (h *PostHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r.Context())
 	postID, err := strconv.Atoi(chi.URLParam(r, "id"))
@@ -622,14 +651,19 @@ func (h *PostHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 		Body            string `json:"body"`
 		IsAnonymous     bool   `json:"is_anonymous"`
 		ParentCommentID *int   `json:"parent_comment_id"`
+		MediaIDs        []int  `json:"media_ids"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
 	}
 
 	body, ok := validateText(req.Body, maxBodyLen)
-	if !ok {
-		respondError(w, http.StatusBadRequest, "body is required")
+	if !ok && !(body == "" && len(req.MediaIDs) > 0) {
+		respondError(w, http.StatusBadRequest, "body (or a photo/video) is required")
+		return
+	}
+	if len(req.MediaIDs) > maxCommentMedia {
+		respondError(w, http.StatusBadRequest, "a comment can have at most 4 photos or videos")
 		return
 	}
 
@@ -657,8 +691,18 @@ func (h *PostHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	comment, err := scanCommentRow(h.DB.QueryRow(
-		r.Context(),
+	// The comment and its media are written in one transaction
+	ctx := r.Context()
+	tx, err := h.DB.Begin(ctx)
+	if err != nil {
+		log.Printf("ERROR starting comment transaction: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to create comment")
+		return
+	}
+	defer tx.Rollback(ctx) // no-op after Commit
+
+	comment, err := scanCommentRow(tx.QueryRow(
+		ctx,
 		`INSERT INTO comment (post_id, user_id, parent_comment_id, body, is_anonymous)
 		 VALUES ($1, $2, $3, $4, $5) `+commentReturning,
 		postID, userID, req.ParentCommentID, body, req.IsAnonymous,
@@ -667,6 +711,23 @@ func (h *PostHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 		log.Printf("ERROR creating comment: %v", err)
 		respondError(w, http.StatusInternalServerError, "failed to create comment")
 		return
+	}
+	if err := attachMedia(ctx, tx, "comment_id", comment.CommentID, userID, req.MediaIDs); err != nil {
+		if errors.Is(err, errInvalidMedia) {
+			respondError(w, http.StatusBadRequest, "media_ids must be your own uploads, not yet posted")
+			return
+		}
+		log.Printf("ERROR attaching media: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to create comment")
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		log.Printf("ERROR committing comment: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to create comment")
+		return
+	}
+	if comment.Media, err = h.commentMedia(ctx, comment.CommentID); err != nil {
+		log.Printf("ERROR loading comment media: %v", err)
 	}
 
 	respondJSON(w, http.StatusCreated, comment)
@@ -704,6 +765,9 @@ func (h *PostHandler) UpdateComment(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		respondError(w, http.StatusNotFound, "comment not found or not yours")
 		return
+	}
+	if comment.Media, err = h.commentMedia(r.Context(), commentID); err != nil {
+		log.Printf("ERROR loading comment media: %v", err)
 	}
 
 	respondJSON(w, http.StatusOK, comment)
