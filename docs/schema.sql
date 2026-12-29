@@ -148,6 +148,9 @@ CREATE UNIQUE INDEX idx_category_name_zh ON category (lower(name_zh));
 --   but user_id is still stored for moderation purposes.
 -- is_deleted: soft delete — the row stays for FK integrity but is hidden.
 -- language: which language the post was written in.
+-- repost_of_id: set when this post is a repost (with an optional comment in
+--   body) of another post. It always points at the original, never at
+--   another repost. Reposts may have an empty title; other posts may not.
 CREATE TABLE post (
     post_id         SERIAL          PRIMARY KEY,
     user_id         INT             NOT NULL REFERENCES "user"(user_id) ON DELETE CASCADE,
@@ -159,8 +162,16 @@ CREATE TABLE post (
     language        language_enum   NOT NULL DEFAULT 'en',
     created_at      TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    is_deleted      BOOLEAN         NOT NULL DEFAULT FALSE
+    is_deleted      BOOLEAN         NOT NULL DEFAULT FALSE,
+    repost_of_id    INT             REFERENCES post(post_id) ON DELETE SET NULL,
+    CHECK (repost_of_id <> post_id),
+    CHECK (repost_of_id IS NOT NULL OR btrim(title) <> '')
 );
+
+-- One live repost per student per original (deleting it allows reposting
+-- again). Also serves "how many reposts does this post have?".
+CREATE UNIQUE INDEX idx_post_one_repost ON post(repost_of_id, user_id)
+    WHERE repost_of_id IS NOT NULL AND is_deleted = FALSE;
 
 -- =====================
 -- 7. COMMENT

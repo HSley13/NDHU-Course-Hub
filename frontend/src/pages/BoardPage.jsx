@@ -12,6 +12,7 @@ import Highlight from '../components/Highlight'
 import { BookmarkButton } from '../components/ToggleButtons'
 import { DeleteCategory, NewCategoryForm } from '../components/CategoryTools'
 import { tagUrl } from '../utils/hashtags'
+import { EmbeddedPost, RepostButton } from '../components/Repost'
 
 export default function BoardPage() {
   const { t } = useTranslation()
@@ -179,13 +180,23 @@ function PostCard({ post, category, query }) {
   return (
     <article className="card transition hover:border-slate-300">
       <div className="min-w-0">
+        {post.repost_of_id && (
+          <p className="mb-1 text-xs font-medium text-emerald-700">
+            🔁 {t('reposts.reposted', { name: post.author?.display_name || t('common.anonymous') })}
+          </p>
+        )}
         <PostMeta post={post} category={category} />
         <Link to={`/board/${post.post_id}`} className="mt-1 block">
-          <h2 className="font-semibold text-slate-900 hover:text-accent"><Highlight text={post.title} query={query} /></h2>
-          <p className="mt-1 line-clamp-2 text-sm text-slate-600">
-            <Highlight text={markdownExcerpt(post.body)} query={query} />
-          </p>
+          {post.title && (
+            <h2 className="font-semibold text-slate-900 hover:text-accent"><Highlight text={post.title} query={query} /></h2>
+          )}
+          {post.body && (
+            <p className="mt-1 line-clamp-2 text-sm text-slate-600">
+              <Highlight text={markdownExcerpt(post.body)} query={query} />
+            </p>
+          )}
         </Link>
+        {post.repost_of_id && <EmbeddedPost original={post.repost_of} />}
         {post.hashtags?.length > 0 && (
           <p className="mt-1 flex flex-wrap gap-x-2 text-xs">
             {post.hashtags.slice(0, 6).map((h) => (
@@ -196,6 +207,7 @@ function PostCard({ post, category, query }) {
         <div className="mt-2 flex items-center gap-3 text-xs text-slate-500">
           <LikeButton small targetType="post" targetId={post.post_id} liked={post.liked} count={post.like_count} />
           <span>💬 {t('board.comments', { count: post.comment_count })}</span>
+          <RepostButton post={post} />
           <BookmarkButton postId={post.post_id} bookmarked={post.is_bookmarked} />
         </div>
       </div>

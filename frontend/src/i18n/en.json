@@ -295,5 +295,13 @@
     "trending": "Trending this week",
     "showing": "Posts tagged",
     "clear": "Clear"
+  },
+  "reposts": {
+    "repost": "Repost",
+    "undo": "Undo repost",
+    "comment": "Add a comment",
+    "commentPlaceholder": "Add a comment (optional)…",
+    "reposted": "{{name}} reposted",
+    "removed": "The original post was removed."
   }
 }

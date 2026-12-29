@@ -109,5 +109,10 @@ func (h *BookmarkHandler) ListBookmarks(w http.ResponseWriter, r *http.Request) 
 		}
 		posts = append(posts, p)
 	}
+	if err := attachOriginals(r.Context(), h.DB, posts, userID); err != nil {
+		log.Printf("ERROR loading reposted posts: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to fetch bookmarks")
+		return
+	}
 	respondJSON(w, http.StatusOK, posts)
 }
