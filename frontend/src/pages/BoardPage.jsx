@@ -99,7 +99,7 @@ export default function BoardPage() {
                   <li key={h.name}>
                     <button className={`chip ${tag === h.name ? 'bg-brand-700 text-white' : 'bg-brand-50 text-accent'}`}
                       onClick={() => update({ tag: tag === h.name ? '' : h.name })}>
-                      #{h.name} <span className="opacity-70">{h.post_count}</span>
+                      #{h.name}<span className="ml-1 opacity-70">{h.post_count}</span>
                     </button>
                   </li>
                 ))}

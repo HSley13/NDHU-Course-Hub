@@ -23,6 +23,15 @@ cd frontend && npm run dev
 PSQL="psql ndhu_student_hub" scripts/demo_data.sh
 ```
 
+Or with Docker instead (no local Postgres needed; the psql segment then uses
+`docker compose exec db psql -U postgres ndhu_student_hub`):
+
+```bash
+docker compose down -v && docker compose up -d --build
+API=http://localhost:5173/api/v1 \
+PSQL="docker compose exec -T db psql -U postgres ndhu_student_hub" scripts/demo_data.sh
+```
+
 Accounts (password `demo-password` for all):
 
 | Who | Email | Role in the demo |
@@ -36,7 +45,7 @@ Accounts (password `demo-password` for all):
       window (ben), and a second browser or profile (mod). Switching windows beats logging out on camera.
 - [ ] Browser zoom at **125%** so text is readable in the video. Hide the bookmarks bar and close other tabs.
 - [ ] Have a **photo** (JPEG/PNG, e.g. a campus picture) on the desktop for the upload.
-- [ ] Open `docs/report/report.pdf` at **page 4** (the ER diagram).
+- [ ] Open `docs/report/report.pdf` at **page 3** (Fig. 1, the ER diagram), and build it first with `docs/report/build.sh`.
 - [ ] Open a terminal with `psql ndhu_student_hub`, font size 16+, and the SQL from section 7 ready to paste.
 - [ ] Turn on Do Not Disturb. Close Slack, LINE and mail.
 - [ ] Record at 1080p (QuickTime: File → New Screen Recording, or OBS). Do a 10-second test and listen back to the mic.
@@ -66,7 +75,7 @@ Accounts (password `demo-password` for all):
 > database itself is the authority on what's correct."
 
 ### 0:30 – 1:30 · The design in one picture
-**Show:** the report PDF, page 4, the ER diagram. Point with the cursor as you talk.
+**Show:** the report PDF, page 3, the ER diagram (Fig. 1). Point with the cursor as you talk.
 
 > "Here's the ER design: 18 relations, all in Boyce–Codd Normal Form. On the left is the
 > academic side: departments, programs, courses, and a recursive *requires* relationship for
@@ -115,7 +124,7 @@ Open **Add another program**, pick CSIE: the old tracks show "(not offered to yo
 the Multimedia and Intelligent Computing track"*.
 > "That message comes from a database trigger, not from JavaScript. It also locks Alice's row,
 > because two requests at the same moment could each see 'no other track' and both succeed.
-> That's the write-skew anomaly from the course; the report shows the experiment."
+> That's the write-skew anomaly from the course; the report shows the experiment in Section VII."
 
 Scroll the program cards: mark a course **Completed** from the dropdown (update), then show **What
 can I take next?**
@@ -229,7 +238,7 @@ What to say:
 **Show:** `docker-compose.yml` in the editor (or `docker compose ps` if you ran it).
 > "It all deploys with one command, docker compose up: PostgreSQL, the Go API and nginx, with
 > volumes for the data and the uploads. The schema and seed data load automatically on first
-> start, and it also runs on a Raspberry Pi.
+> start, and the same setup runs on any machine with Docker, including ARM ones like this Mac.
 >
 > To sum up: the project covers the full cycle, from requirements and ER design through
 > normalization, implementation, testing and deployment, with the database enforcing the rules.
@@ -248,5 +257,5 @@ What to say:
 | Delete | delete comment, (un)like |
 | Query | catalog search, planner, audit, board search, psql queries |
 | Requirements → ER → schema → normalization | 0:30 (ER diagram), report |
-| Testing | 7:00 (test run), report §9 |
+| Testing | 7:00 (test run), report Section IX |
 | Deployment | 8:45 |
