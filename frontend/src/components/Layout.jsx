@@ -9,7 +9,11 @@ const navItems = [
   { to: '/progress', key: 'nav.progress' },
   { to: '/board', key: 'nav.board' },
   { to: '/saved', key: 'nav.saved', auth: true }, // only shown when logged in
+  { to: '/moderation', key: 'nav.moderation', moderator: true },
 ]
+
+const visibleTo = (user) => (item) =>
+  (!item.auth || user) && (!item.moderator || user?.is_moderator)
 
 export default function Layout() {
   const { t } = useTranslation()
@@ -37,7 +41,7 @@ export default function Layout() {
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex">
-            {navItems.filter((item) => !item.auth || user).map((item) => (
+            {navItems.filter(visibleTo(user)).map((item) => (
               <NavLink key={item.to} to={item.to} className={navClass}>
                 {t(item.key)}
               </NavLink>
@@ -77,7 +81,7 @@ export default function Layout() {
 
         {menuOpen && (
           <nav className="flex flex-col gap-1 border-t border-slate-200 px-4 py-2 md:hidden" onClick={() => setMenuOpen(false)}>
-            {navItems.filter((item) => !item.auth || user).map((item) => (
+            {navItems.filter(visibleTo(user)).map((item) => (
               <NavLink key={item.to} to={item.to} className={navClass}>
                 {t(item.key)}
               </NavLink>
