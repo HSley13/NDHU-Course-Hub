@@ -229,12 +229,58 @@ func (h *ProgressHandler) CreateEnrollment(w http.ResponseWriter, r *http.Reques
 			respondError(w, http.StatusNotFound, "program not found")
 			return
 		}
+		// One track per department, offered to the student's entry year
+		if msg, ok := ruleViolation(err); ok {
+			respondError(w, http.StatusConflict, msg)
+			return
+		}
 		log.Printf("ERROR creating enrollment: %v", err)
 		respondError(w, http.StatusInternalServerError, "failed to enroll")
 		return
 	}
 
 	respondJSON(w, http.StatusCreated, enrollment)
+}
+
+// EnrollCore follows every required program of the student's department,
+// so first- and second-year students can track their core courses without
+// choosing an elective track yet. Programs already followed are skipped.
+// POST /api/v1/enrollments/core
+func (h *ProgressHandler) EnrollCore(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r.Context())
+
+	var deptID *string
+	if err := h.DB.QueryRow(r.Context(),
+		`SELECT department_id FROM "user" WHERE user_id = $1`, userID).Scan(&deptID); err != nil {
+		log.Printf("ERROR looking up department: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to enroll")
+		return
+	}
+	if deptID == nil {
+		respondError(w, http.StatusBadRequest, "set your department in your profile first")
+		return
+	}
+
+	rows, err := h.DB.Query(r.Context(),
+		`INSERT INTO user_enrollment (user_id, program_id)
+		 SELECT $1, program_id FROM program
+		 WHERE department_id = $2 AND program_type = 'required'
+		 ON CONFLICT (user_id, program_id) DO NOTHING
+		 RETURNING program_id`,
+		userID, *deptID)
+	if err != nil {
+		log.Printf("ERROR enrolling in core programs: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to enroll")
+		return
+	}
+	added, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		log.Printf("ERROR enrolling in core programs: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to enroll")
+		return
+	}
+
+	respondJSON(w, http.StatusOK, map[string]interface{}{"added": added})
 }
 
 // DeleteEnrollment removes a program enrollment.

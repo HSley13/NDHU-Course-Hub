@@ -27,13 +27,17 @@ A bilingual (English / 中文) campus community platform for National Dong Hwa U
 ## Features
 
 ### 🎓 Course Browser
-- Pre-loaded curricula for **3 departments** (CSIE, Finance, Business Management), **12 programs**, **152 courses**
+- Pre-loaded curricula for **3 departments** (CSIE, Finance, Business Management), **13 programs**, **207 courses** (incl. the 114+ CSIE IT & Intelligent Systems track)
 - Filter by department, program, year, semester, required vs elective
 - Bilingual course names (English + 中文)
 - Credits and scheduling info at a glance
 
 ### 📊 Academic Progress Tracker
-- Select your department and program upon signup
+- Your department's **core (required) programs** are followed automatically on sign-up; the **elective track can be
+  chosen later** (most students pick it in year 3)
+- **One track per department, from your cohort's curriculum**: CSIE students who entered up to 113 choose
+  Multimedia & Intelligent Computing *or* Network & System; from 114 the track is IT & Intelligent Systems.
+  Enforced by a database trigger (`check_track_enrollment`); other departments' programs (minors) are separate
 - Mark courses as **completed**, **in progress**, or **planned**
 - See total credits earned, credits remaining, and **progress percentage** per program
 - Covers department-specific, general, and elective tracks
@@ -227,7 +231,8 @@ Chinese), or fuzzy (trigram) matches; with `q`, `sort` defaults to `relevance`
 | Method | Endpoint                           | Description                        | Auth |
 |--------|------------------------------------|------------------------------------|------|
 | GET    | `/enrollments`                     | List my enrollments (with progress) | Yes  |
-| POST   | `/enrollments`                     | Enroll in a program                | Yes  |
+| POST   | `/enrollments`                     | Enroll in a program (409 if it breaks the one-track / cohort rule) | Yes  |
+| POST   | `/enrollments/core`                | Follow all required programs of my department | Yes  |
 | DELETE | `/enrollments/:id`                 | Drop a program enrollment          | Yes  |
 | GET    | `/enrollments/:id/progress`        | Get progress for one enrollment    | Yes  |
 | GET    | `/completions`                     | List my course completions         | Yes  |
@@ -540,12 +545,14 @@ npm test          # Vitest: comment tree, localization, API client
 
 **Course Browser:**
 - [x] List all departments → 3 departments returned
-- [x] List programs for CSIE → 5 programs
+- [x] List programs for CSIE → 6 programs (3 required, 3 tracks across cohorts)
 - [x] List courses for CSIE_FUND → 9 courses with bilingual names
 - [x] Get course details → includes credits, year, semester
 
 **Academic Progress:**
 - [x] Enroll in a program → enrollment created
+- [x] Second track in the same department → 409; track not offered to your entry year → 409
+- [x] Follow core programs only (no track) → 3 CSIE required programs, repeatable
 - [x] Duplicate enrollment in same program → 409 conflict
 - [x] Mark courses as completed → completion records created
 - [x] Get progress → correct credit count and percentage

@@ -20,3 +20,10 @@ export function effectiveStatus(course, byCode) {
   }
   return best
 }
+
+/** Whether students who entered in `entryYear` (民國) may choose a program. */
+export function isOffered(program, entryYear) {
+  if (!entryYear) return true
+  return (program.offered_from == null || entryYear >= program.offered_from) &&
+    (program.offered_until == null || entryYear <= program.offered_until)
+}

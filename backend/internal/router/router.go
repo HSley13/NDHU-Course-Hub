@@ -166,6 +166,7 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 			// Enrollments
 			r.Get("/enrollments", progressHandler.ListEnrollments)
 			r.Post("/enrollments", progressHandler.CreateEnrollment)
+			r.Post("/enrollments/core", progressHandler.EnrollCore)
 			r.Delete("/enrollments/{id}", progressHandler.DeleteEnrollment)
 			r.Get("/enrollments/{id}/progress", progressHandler.GetProgress)
 

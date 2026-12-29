@@ -277,8 +277,9 @@ func TestCourseBrowser(t *testing.T) {
 
 	var programs []map[string]interface{}
 	c.expect(http.StatusOK, "GET", "/departments/CSIE/programs", nil, &programs)
-	if len(programs) != 5 {
-		t.Errorf("got %d CSIE programs, want 5", len(programs))
+	// 3 required programs + the 112-113 tracks (2) + the 114+ track
+	if len(programs) != 6 {
+		t.Errorf("got %d CSIE programs, want 6", len(programs))
 	}
 
 	var courses []map[string]interface{}
@@ -292,9 +293,9 @@ func TestCourseBrowser(t *testing.T) {
 
 	var all []map[string]interface{}
 	c.expect(http.StatusOK, "GET", "/courses", nil, &all)
-	// data/ndhu_curricula.json and data/seed.sql both hold 152 courses
-	if len(all) != 152 {
-		t.Errorf("got %d courses, want 152", len(all))
+	// 152 from data/ndhu_curricula.json + 55 in the 114+ CSIE track
+	if len(all) != 207 {
+		t.Errorf("got %d courses, want 207", len(all))
 	}
 
 	var search []map[string]interface{}
@@ -507,28 +508,26 @@ func TestCourseReviews(t *testing.T) {
 // ---- Course equivalence ----
 
 // Completing BM_E111 ("Statistics II", Strategy & Marketing track) must also
-// count for BM_E201 ("Statistics II", Supply Chain track).
+// count for BM_E201 ("Statistics II", Supply Chain track) — e.g. for a
+// student who took it before settling on the Supply Chain track.
 func TestEquivalentCoursesCountInEveryProgram(t *testing.T) {
 	c, _ := registered(t)
 
-	var sm, scd map[string]interface{}
-	c.expect(http.StatusCreated, "POST", "/enrollments", map[string]string{"program_id": "BM_TRACK_SM"}, &sm)
+	var scd map[string]interface{}
 	c.expect(http.StatusCreated, "POST", "/enrollments", map[string]string{"program_id": "BM_TRACK_SCD"}, &scd)
 	c.expect(http.StatusCreated, "POST", "/completions",
 		map[string]string{"course_code": "BM_E111", "status": "completed"}, nil)
 	c.expect(http.StatusCreated, "POST", "/completions",
-		map[string]string{"course_code": "BM_E112", "status": "planned"}, nil)
+		map[string]string{"course_code": "BM_E202", "status": "planned"}, nil)
 	// An in-progress record on the equivalent must not downgrade "completed"
 	c.expect(http.StatusCreated, "POST", "/completions",
 		map[string]string{"course_code": "BM_E201", "status": "in_progress"}, nil)
 
-	for _, e := range []map[string]interface{}{sm, scd} {
-		var p map[string]interface{}
-		c.expect(http.StatusOK, "GET", fmt.Sprintf("/enrollments/%d/progress", int(e["enrollment_id"].(float64))), nil, &p)
-		if p["earned_credits"].(float64) != 3 || p["completed_courses"].(float64) != 1 ||
-			p["in_progress_courses"].(float64) != 0 || p["planned_courses"].(float64) != 1 {
-			t.Errorf("%s progress = %v", e["program_id"], p)
-		}
+	var p map[string]interface{}
+	c.expect(http.StatusOK, "GET", fmt.Sprintf("/enrollments/%d/progress", int(scd["enrollment_id"].(float64))), nil, &p)
+	if p["earned_credits"].(float64) != 3 || p["completed_courses"].(float64) != 1 ||
+		p["in_progress_courses"].(float64) != 0 || p["planned_courses"].(float64) != 1 {
+		t.Errorf("BM_TRACK_SCD progress = %v", p)
 	}
 
 	var course map[string]interface{}
@@ -545,7 +544,7 @@ func TestEquivalentCoursesCountInEveryProgram(t *testing.T) {
 	// Equivalence stays within a department: same-name courses elsewhere don't count
 	var n int
 	if err := testPool.QueryRow(context.Background(),
-		`SELECT COUNT(*) FROM course_equivalence WHERE course_id <> equivalent_course_id`).Scan(&n); err != nil || n != 26 {
-		t.Errorf("non-trivial equivalence pairs = %d (err %v), want 26 (13 pairs, both directions)", n, err)
+		`SELECT COUNT(*) FROM course_equivalence WHERE course_id <> equivalent_course_id`).Scan(&n); err != nil || n != 50 {
+		t.Errorf("non-trivial equivalence pairs = %d (err %v), want 50 (25 pairs, both directions)", n, err)
 	}
 }

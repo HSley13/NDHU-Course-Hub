@@ -66,6 +66,7 @@ export const api = {
   // Academic progress
   enrollments: () => get('/enrollments'),
   enroll: (programId) => post('/enrollments', { program_id: programId }),
+  enrollCore: () => post('/enrollments/core'),
   unenroll: (id) => del(`/enrollments/${id}`),
   completions: () => get('/completions'),
   addCompletion: (data) => post('/completions', data),

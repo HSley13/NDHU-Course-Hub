@@ -8,6 +8,7 @@ import { localized } from '../i18n'
 import { effectiveStatus } from '../utils/progress'
 import PlannerCard from '../components/PlannerCard'
 import AuditPanel from '../components/AuditPanel'
+import ProgramPicker from '../components/ProgramPicker'
 import { Empty, ErrorBox, Loading, LoginPrompt, PageTitle } from '../components/ui'
 
 const STATUSES = ['completed', 'in_progress', 'planned']
@@ -81,7 +82,7 @@ function Dashboard() {
         audit.loading ? <Loading /> : <AuditPanel audit={audit.data} />
       ) : (
         <>
-          <EnrollForm enrolled={enrollments.data || []} onEnrolled={refresh} />
+          <ProgramPicker enrolled={enrollments.data || []} onEnrolled={refresh} />
 
           <PlannerCard planner={planner.data} hasEnrollments={(enrollments.data?.length || 0) > 0} />
 
@@ -99,55 +100,6 @@ function Dashboard() {
         </>
       )}
     </div>
-  )
-}
-
-function EnrollForm({ enrolled, onEnrolled }) {
-  const { t } = useTranslation()
-  const { user } = useAuth()
-  const [deptId, setDeptId] = useState(user.department_id || '')
-  const [programId, setProgramId] = useState('')
-  const [error, setError] = useState(null)
-  const departments = useAsync(() => api.departments(), [])
-  const programs = useAsync(() => (deptId ? api.programs(deptId) : Promise.resolve([])), [deptId])
-
-  const enrolledIds = new Set(enrolled.map((e) => e.program_id))
-  const available = programs.data?.filter((p) => !enrolledIds.has(p.program_id)) || []
-
-  const submit = async (e) => {
-    e.preventDefault()
-    setError(null)
-    try {
-      await api.enroll(programId)
-      setProgramId('')
-      onEnrolled()
-    } catch (err) {
-      setError(err)
-    }
-  }
-
-  return (
-    <form onSubmit={submit} className="card mb-6">
-      <h2 className="mb-3 font-semibold">{t('progress.enrollIn')}</h2>
-      <ErrorBox error={error} />
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <select className="input sm:w-56" aria-label={t('courses.department')} value={deptId}
-          onChange={(e) => { setDeptId(e.target.value); setProgramId('') }}>
-          <option value="">{t('courses.department')}…</option>
-          {departments.data?.map((d) => (
-            <option key={d.department_id} value={d.department_id}>{localized(d, 'name')}</option>
-          ))}
-        </select>
-        <select className="input flex-1" aria-label={t('courses.program')} value={programId}
-          disabled={!deptId} onChange={(e) => setProgramId(e.target.value)} required>
-          <option value="">{t('courses.program')}…</option>
-          {available.map((p) => (
-            <option key={p.program_id} value={p.program_id}>{localized(p, 'name')}</option>
-          ))}
-        </select>
-        <button type="submit" className="btn-primary" disabled={!programId}>{t('progress.enroll')}</button>
-      </div>
-    </form>
   )
 }
 

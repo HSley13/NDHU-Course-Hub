@@ -46,9 +46,13 @@ This document verifies that every table in the schema satisfies **Third Normal F
 | name_zh          | non-key |
 | required_credits | non-key |
 | program_type     | non-key |
+| offered_from     | non-key |
+| offered_until    | non-key |
 
 **Functional dependencies:**
-- program_id → department_id, name_en, name_zh, required_credits, program_type
+- program_id → department_id, name_en, name_zh, required_credits, program_type, offered_from, offered_until
+
+The offered range describes the program itself (which cohorts' curricula include it), so it depends on program_id alone.
 
 All non-key attributes depend solely on the primary key. No partial or transitive dependencies.
 

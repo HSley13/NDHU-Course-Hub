@@ -14,16 +14,12 @@ export default function RegisterPage() {
   const navigate = useNavigate()
   const [form, setForm] = useState({
     email: '', username: '', display_name: '', password: '',
-    department_id: '', year_of_study: '', program_id: '',
+    department_id: '', year_of_study: '',
   })
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
 
   const departments = useAsync(() => api.departments(), [])
-  const programs = useAsync(
-    () => (form.department_id ? api.programs(form.department_id) : Promise.resolve([])),
-    [form.department_id],
-  )
 
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value })
   const student = parseStudentEmail(form.email)
@@ -37,7 +33,7 @@ export default function RegisterPage() {
     setForm((f) => ({
       ...f,
       email,
-      ...(dept && !f.department_id ? { department_id: dept.department_id, program_id: '' } : {}),
+      ...(dept && !f.department_id ? { department_id: dept.department_id } : {}),
       ...(id && !f.year_of_study ? { year_of_study: String(yearOfStudy(id.entryYear) || '') } : {}),
     }))
   }
@@ -56,8 +52,9 @@ export default function RegisterPage() {
         department_id: form.department_id || null,
         year_of_study: form.year_of_study ? Number(form.year_of_study) : null,
       })
-      // Registration logs the user in, so we can enroll right away
-      if (form.program_id) await api.enroll(form.program_id)
+      // Registration logs the user in, so start tracking the department's
+      // core programs right away; the elective track is chosen later
+      if (form.department_id) await api.enrollCore().catch(() => {})
       navigate('/progress', { replace: true })
     } catch (err) {
       setError(err)
@@ -108,7 +105,7 @@ export default function RegisterPage() {
           <div>
             <label className="label" htmlFor="department">{t('auth.department')}</label>
             <select id="department" className="input" value={form.department_id}
-              onChange={(e) => setForm({ ...form, department_id: e.target.value, program_id: '' })}>
+              onChange={set('department_id')}>
               <option value="">{t('common.none')}</option>
               {departments.data?.map((d) => (
                 <option key={d.department_id} value={d.department_id}>{localized(d, 'name')}</option>
@@ -125,19 +122,6 @@ export default function RegisterPage() {
             </select>
           </div>
         </div>
-        {form.department_id && (
-          <div>
-            <label className="label" htmlFor="program">
-              {t('auth.program')} <span className="font-normal text-slate-400">({t('common.optional')})</span>
-            </label>
-            <select id="program" className="input" value={form.program_id} onChange={set('program_id')}>
-              <option value="">{t('common.none')}</option>
-              {programs.data?.map((p) => (
-                <option key={p.program_id} value={p.program_id}>{localized(p, 'name')}</option>
-              ))}
-            </select>
-          </div>
-        )}
         <button type="submit" className="btn-primary w-full" disabled={busy || emailInvalid}>
           {busy ? t('common.loading') : t('nav.register')}
         </button>

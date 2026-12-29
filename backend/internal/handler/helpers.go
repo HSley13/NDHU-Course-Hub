@@ -81,6 +81,17 @@ func pgErrorCode(err error) string {
 	return ""
 }
 
+// ruleViolation returns the message of an error raised by one of the
+// schema's rule triggers (SQLSTATE 23514 with a HINT naming the rule), so
+// handlers can pass the database's explanation on to the user.
+func ruleViolation(err error) (string, bool) {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23514" && pgErr.Hint != "" {
+		return pgErr.Message, true
+	}
+	return "", false
+}
+
 // isUniqueViolation reports whether err is a UNIQUE constraint failure
 // (e.g. a second review of the same course by the same user).
 func isUniqueViolation(err error) bool {

@@ -1,6 +1,7 @@
 package router
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"testing"
@@ -105,9 +106,26 @@ func TestAudit(t *testing.T) {
 	})
 
 	t.Run("shared courses across two tracks count once", func(t *testing.T) {
-		c, _ := registered(t)
-		c.expect(http.StatusCreated, "POST", "/enrollments", map[string]string{"program_id": "BM_TRACK_SM"}, nil)
-		c.expect(http.StatusCreated, "POST", "/enrollments", map[string]string{"program_id": "BM_TRACK_SCD"}, nil)
+		// Students now follow one track per department, but enrollments made
+		// before that rule may hold two. Create such legacy data directly,
+		// with triggers off for this transaction only.
+		c, user := registered(t)
+		ctx := context.Background()
+		tx, err := testPool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(ctx, `SET LOCAL session_replication_role = replica`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO user_enrollment (user_id, program_id) VALUES ($1, 'BM_TRACK_SM'), ($1, 'BM_TRACK_SCD')`,
+			int(user["user_id"].(float64))); err != nil {
+			t.Fatal(err)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
 		// BM_E111 ≡ BM_E201 (3 credits) counts in both tracks; BM_E205 is SCD only
 		complete(c, map[string]string{"BM_E111": "completed", "BM_E205": "completed"})
 
