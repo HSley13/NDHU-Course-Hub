@@ -36,7 +36,8 @@ const (
 	maxBodyLen  = 20000 // keeps posts/comments to a sane size
 )
 
-// ListCategories returns all 6 community board categories.
+// ListCategories returns all board categories: the built-in ones first,
+// then student-created ones in the order they were made.
 // GET /api/v1/categories
 func (h *PostHandler) ListCategories(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.DB.Query(

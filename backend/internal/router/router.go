@@ -113,6 +113,7 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 
 		// === Community Board Categories (public) ===
 		r.Get("/categories", postHandler.ListCategories)
+		r.With(authMW).Post("/categories", postHandler.CreateCategory)
 
 		// === Posts (public read, auth write) ===
 		r.With(optionalAuthMW).Get("/posts", postHandler.ListPosts)
@@ -157,6 +158,7 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 			r.Use(authMW, middleware.RequireModerator(db))
 			r.Get("/moderation/reports", moderationHandler.ListQueue)
 			r.Post("/moderation/decisions", moderationHandler.Decide)
+			r.Delete("/categories/{id}", postHandler.DeleteCategory)
 		})
 
 		// === Academic Progress (auth required) ===
