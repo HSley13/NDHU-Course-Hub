@@ -59,6 +59,11 @@ func TestReposts(t *testing.T) {
 			t.Errorf("after undo = %v / %v", o["repost_count"], o["reposted"])
 		}
 		repost(fan, origID, map[string]interface{}{}, http.StatusCreated)
+
+		// Undo by the original's ID, without knowing the repost's own ID
+		fan.expect(http.StatusOK, "DELETE", fmt.Sprintf("/posts/%d/repost", origID), nil, nil)
+		fan.expect(http.StatusNotFound, "DELETE", fmt.Sprintf("/posts/%d/repost", origID), nil, nil)
+		repost(fan, origID, map[string]interface{}{}, http.StatusCreated)
 	})
 
 	t.Run("reposts show on the board with the original", func(t *testing.T) {
