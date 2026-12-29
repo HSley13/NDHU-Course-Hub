@@ -35,7 +35,7 @@ export default function LoginPage() {
         <div>
           <label className="label" htmlFor="email">{t('auth.email')}</label>
           <input id="email" type="email" required autoComplete="email" className="input"
-            placeholder="name@gms.ndhu.edu.tw"
+            placeholder="411321001@gms.ndhu.edu.tw"
             value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
         </div>
         <div>
