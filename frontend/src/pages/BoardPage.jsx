@@ -13,6 +13,7 @@ import { BookmarkButton } from '../components/ToggleButtons'
 import { DeleteCategory, NewCategoryForm } from '../components/CategoryTools'
 import { tagUrl } from '../utils/hashtags'
 import { EmbeddedPost, RepostButton } from '../components/Repost'
+import MediaGallery from '../components/MediaGallery'
 
 export default function BoardPage() {
   const { t } = useTranslation()
@@ -196,6 +197,9 @@ function PostCard({ post, category, query }) {
             </p>
           )}
         </Link>
+        {post.media?.length > 0 && (
+          <Link to={`/board/${post.post_id}`} className="block"><MediaGallery compact media={post.media} /></Link>
+        )}
         {post.repost_of_id && <EmbeddedPost original={post.repost_of} />}
         {post.hashtags?.length > 0 && (
           <p className="mt-1 flex flex-wrap gap-x-2 text-xs">

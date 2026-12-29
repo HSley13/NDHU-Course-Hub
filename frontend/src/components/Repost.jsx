@@ -7,6 +7,7 @@ import { api } from '../utils/api'
 import { useAuth } from '../utils/AuthContext'
 import { markdownExcerpt } from '../utils/markdown'
 import { ErrorBox, TimeAgo } from './ui'
+import MediaGallery from './MediaGallery'
 
 /** Repost toggle. On a repost it acts on the original, like the backend. */
 export function RepostButton({ post, onReposted }) {
@@ -99,6 +100,7 @@ export function EmbeddedPost({ original }) {
       </p>
       <p className="mt-1 font-medium text-slate-900">{original.title}</p>
       <p className="mt-0.5 line-clamp-2 text-sm text-slate-600">{markdownExcerpt(original.body)}</p>
+      <MediaGallery compact media={original.media} />
     </Link>
   )
 }
