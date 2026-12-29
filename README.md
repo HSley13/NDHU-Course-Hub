@@ -71,7 +71,7 @@ A bilingual (English / 中文) campus community platform for National Dong Hwa U
 - All seed data bilingual from day one
 
 ### 🔒 Security
-- **Student-only registration** — email must end with `@gms.ndhu.edu.tw`
+- **Student-only registration** — the email must be a student ID address (`411321001@gms.ndhu.edu.tw`: degree digit 4/6/8, 民國 entry year, department code, class, serial). Staff addresses are rejected; department, degree, and entry year come from the ID
 - Passwords stored as bcrypt hashes, never plaintext
 - JWT-based authentication with HTTP-only cookies
 - Input validation and SQL injection prevention via parameterized queries

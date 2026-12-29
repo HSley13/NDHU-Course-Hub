@@ -9,10 +9,11 @@
 -- =====================
 -- DEPARTMENTS
 -- =====================
-INSERT INTO department (department_id, name_en, name_zh, college_en, college_zh) VALUES
-('CSIE', 'Computer Science and Information Engineering', '資訊工程學系', 'College of Science and Engineering', '理工學院'),
-('FIN',  'Finance', '財務金融學系', 'College of Management', '管理學院'),
-('BM',   'Business Management', '企業管理學系', 'College of Management', '管理學院');
+-- student_id_code: 系所代碼 from the 教務處 113學年度 code table
+INSERT INTO department (department_id, name_en, name_zh, college_en, college_zh, student_id_code) VALUES
+('CSIE', 'Computer Science and Information Engineering', '資訊工程學系', 'College of Science and Engineering', '理工學院', '21'),
+('FIN',  'Finance', '財務金融學系', 'College of Management', '管理學院', '36'),
+('BM',   'Business Management', '企業管理學系', 'College of Management', '管理學院', '32');
 
 -- =====================
 -- PROGRAMS — CSIE

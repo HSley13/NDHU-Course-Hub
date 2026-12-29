@@ -62,8 +62,8 @@
   "auth": {
     "loginTitle": "Welcome back",
     "registerTitle": "Create your account",
-    "email": "NDHU email",
-    "emailHint": "Must end with @gms.ndhu.edu.tw",
+    "email": "Student email",
+    "emailHint": "Your student ID followed by @gms.ndhu.edu.tw, e.g. 411321001@gms.ndhu.edu.tw",
     "password": "Password",
     "passwordHint": "At least 8 characters",
     "username": "Username",
@@ -73,7 +73,13 @@
     "program": "Enroll in program",
     "noAccount": "No account yet?",
     "haveAccount": "Already have an account?",
-    "emailDomainError": "Please use your @gms.ndhu.edu.tw email."
+    "emailDomainError": "Use your student ID address (9 characters before @gms.ndhu.edu.tw). Staff addresses can’t register.",
+    "detected": "{{degree}} · entered {{year}}",
+    "degrees": {
+      "bachelor": "Bachelor’s",
+      "master": "Master’s",
+      "phd": "PhD"
+    }
   },
   "courses": {
     "title": "Course Browser",

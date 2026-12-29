@@ -4,7 +4,7 @@
 
 ### 1. User
 - **user_id** (PK, SERIAL)
-- email (UNIQUE, NOT NULL) — must end with `@gms.ndhu.edu.tw`
+- email (UNIQUE, NOT NULL) — the student ID: `學號@gms.ndhu.edu.tw`, 9 characters before the @
 - username (UNIQUE, NOT NULL)
 - password_hash (NOT NULL)
 - display_name (VARCHAR)
@@ -14,6 +14,8 @@
 - created_at (TIMESTAMP)
 - is_active (BOOLEAN, default TRUE)
 - is_moderator (BOOLEAN, default FALSE) — may review reports and remove content
+- degree_level (ENUM 'bachelor', 'master', 'phd') — GENERATED from the ID's first digit (4 / 6 / 8)
+- entry_year (INT) — GENERATED from ID digits 2-4, the 民國 entry year (e.g. 113)
 
 ### 2. Department
 - **department_id** (PK, VARCHAR) — e.g., 'CSIE', 'FIN', 'BM'
@@ -21,6 +23,7 @@
 - name_zh (VARCHAR, NOT NULL)
 - college_en (VARCHAR)
 - college_zh (VARCHAR)
+- student_id_code (CHAR(2), UNIQUE, nullable) — 系所代碼 in digits 5-6 of student IDs (CSIE 21, BM 32, FIN 36)
 
 ### 3. Program
 - **program_id** (PK, VARCHAR) — e.g., 'CSIE_FUND', 'FIN_CORE'
@@ -277,7 +280,7 @@ feed shows new posts and reviews for the courses they follow.
 
 ## Business Rules / Constraints
 
-1. **Student-only registration**: email MUST match pattern `%@gms.ndhu.edu.tw`
+1. **Student-only registration**: email MUST be a student ID address, `^[468][0-9]{3}[0-9a-z]{2}[0-9]{3}@gms.ndhu.edu.tw$` (degree digit, 3-digit entry year, 2-character department code, class digit, 2-digit serial). Staff addresses use names, so they are rejected. Registration fills department_id from the department code when it is one of ours.
 2. **One vote per target**: UNIQUE(user_id, target_type, target_id)
 3. **One review per course per user**: UNIQUE(user_id, course_id)
 4. **Anonymity is per-item**: each post, comment, and review has its own is_anonymous flag

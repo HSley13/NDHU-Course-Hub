@@ -6,8 +6,7 @@ import { useAuth } from '../utils/AuthContext'
 import { useAsync } from '../utils/useAsync'
 import { localized } from '../i18n'
 import { ErrorBox } from '../components/ui'
-
-const NDHU_DOMAIN = '@gms.ndhu.edu.tw'
+import { parseStudentEmail, yearOfStudy } from '../utils/studentId'
 
 export default function RegisterPage() {
   const { t } = useTranslation()
@@ -27,7 +26,21 @@ export default function RegisterPage() {
   )
 
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value })
-  const emailInvalid = form.email && !form.email.toLowerCase().endsWith(NDHU_DOMAIN)
+  const student = parseStudentEmail(form.email)
+  const emailInvalid = Boolean(form.email) && !student
+
+  // A valid student ID fills in department and year (still editable)
+  const setEmail = (e) => {
+    const email = e.target.value
+    const id = parseStudentEmail(email)
+    const dept = id && departments.data?.find((d) => d.student_id_code === id.deptCode)
+    setForm((f) => ({
+      ...f,
+      email,
+      ...(dept && !f.department_id ? { department_id: dept.department_id, program_id: '' } : {}),
+      ...(id && !f.year_of_study ? { year_of_study: String(yearOfStudy(id.entryYear) || '') } : {}),
+    }))
+  }
 
   const submit = async (e) => {
     e.preventDefault()
@@ -61,10 +74,14 @@ export default function RegisterPage() {
         <div>
           <label className="label" htmlFor="email">{t('auth.email')}</label>
           <input id="email" type="email" required autoComplete="email" className="input"
-            placeholder={`name${NDHU_DOMAIN}`} value={form.email} onChange={set('email')}
-            aria-invalid={emailInvalid || undefined} />
-          <p className={`mt-1 text-xs ${emailInvalid ? 'text-red-600' : 'text-slate-500'}`}>
-            {emailInvalid ? t('auth.emailDomainError') : t('auth.emailHint')}
+            placeholder="411321001@gms.ndhu.edu.tw" value={form.email} onChange={setEmail}
+            aria-invalid={emailInvalid || undefined} aria-describedby="email-hint" />
+          <p id="email-hint" className={`mt-1 text-xs ${emailInvalid ? 'text-red-600' : 'text-slate-500'}`}>
+            {emailInvalid
+              ? t('auth.emailDomainError')
+              : student
+                ? `✓ ${t('auth.detected', { degree: t(`auth.degrees.${student.degree}`), year: student.entryYear })}`
+                : t('auth.emailHint')}
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">

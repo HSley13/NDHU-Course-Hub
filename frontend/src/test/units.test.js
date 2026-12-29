@@ -42,7 +42,7 @@ describe('api client', () => {
 
   it('throws ApiError with the server message on non-2xx', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ error: 'email must end with @gms.ndhu.edu.tw' }), { status: 400 }),
+      new Response(JSON.stringify({ error: 'email must be your student ID address, e.g. 411321001@gms.ndhu.edu.tw' }), { status: 400 }),
     ))
     const err = await api.register({}).catch((e) => e)
     expect(err).toBeInstanceOf(ApiError)

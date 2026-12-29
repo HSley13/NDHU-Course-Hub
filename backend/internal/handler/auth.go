@@ -1,7 +1,7 @@
 // Auth handlers — registration, login, logout, and "who am I".
 //
 // Registration flow:
-//  1. Validate email ends with @gms.ndhu.edu.tw
+//  1. Validate the email is a student-ID address (學號@gms.ndhu.edu.tw)
 //  2. Hash password with bcrypt
 //  3. INSERT into users table
 //  4. Return the created user (without password hash)
@@ -16,6 +16,7 @@ package handler
 import (
 	"log"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -25,6 +26,27 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 )
+
+// studentEmail matches a student's school address: the 9-character student
+// ID (degree 4/6/8, 3-digit entry year, 2-character department code,
+// class digit, 2-digit serial) @gms.ndhu.edu.tw. Mirrors the CHECK on
+// "user".email; staff addresses (names) don't match.
+var studentEmail = regexp.MustCompile(`^[468][0-9]{3}[0-9a-z]{2}[0-9]{3}@gms\.ndhu\.edu\.tw$`)
+
+// yearOfStudy returns the student's current year (1 = freshman) for a
+// 民國 entry year, or nil when it falls outside 1-6. The academic year
+// starts in August.
+func yearOfStudy(entryYear int, now time.Time) *int {
+	academicYear := now.Year() - 1911
+	if now.Month() < time.August {
+		academicYear--
+	}
+	y := academicYear - entryYear + 1
+	if y < 1 || y > 6 {
+		return nil
+	}
+	return &y
+}
 
 // AuthHandler holds dependencies for auth-related endpoints.
 type AuthHandler struct {
@@ -37,7 +59,9 @@ type AuthHandler struct {
 // POST /api/v1/auth/register
 //
 // Validates:
-//   - Email must end with @gms.ndhu.edu.tw (NDHU students only)
+//   - Email must be a student-ID address (students only, not staff)
+//
+// department_id and year_of_study default to what the student ID says.
 //   - Username, email, and password are all required
 //   - Email and username must be unique
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
@@ -52,9 +76,11 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validation: NDHU student email only
-	if !strings.HasSuffix(strings.ToLower(req.Email), "@gms.ndhu.edu.tw") {
-		respondError(w, http.StatusBadRequest, "email must end with @gms.ndhu.edu.tw")
+	// Validation: students only — the address must be a student ID
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	if !studentEmail.MatchString(email) {
+		respondError(w, http.StatusBadRequest,
+			"email must be your student ID address, e.g. 411321001@gms.ndhu.edu.tw")
 		return
 	}
 
@@ -74,6 +100,11 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.YearOfStudy == nil {
+		entryYear := int(email[1]-'0')*100 + int(email[2]-'0')*10 + int(email[3]-'0')
+		req.YearOfStudy = yearOfStudy(entryYear, time.Now())
+	}
+
 	// display_name is NOT NULL in the schema; default it to the username
 	displayName := strings.TrimSpace(req.DisplayName)
 	if displayName == "" {
@@ -88,13 +119,17 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Insert into database — parameterized query prevents SQL injection
+	// Insert into database — parameterized query prevents SQL injection.
+	// Without an explicit department, use the one whose code is in the ID.
 	user, err := scanUser(h.DB.QueryRow(
 		r.Context(),
 		`INSERT INTO "user" (email, username, password_hash, display_name, department_id, year_of_study)
-		 VALUES ($1, $2, $3, $4, $5, $6)
+		 VALUES ($1, $2, $3, $4,
+		         COALESCE($5, (SELECT department_id FROM department
+		                       WHERE student_id_code = substring($1::varchar, 5, 2))),
+		         $6)
 		 RETURNING `+userColumns,
-		strings.ToLower(req.Email), req.Username, string(hash), displayName,
+		email, req.Username, string(hash), displayName,
 		req.DepartmentID, req.YearOfStudy,
 	))
 	if err != nil {
@@ -202,7 +237,8 @@ func (h *AuthHandler) issueToken(w http.ResponseWriter, userID int) bool {
 // userColumns is the column list matching scanUser, shared by every
 // query that returns a user so the two never drift apart.
 const userColumns = `user_id, email, username, display_name, department_id,
-	year_of_study, preferred_language, created_at, is_active, is_moderator`
+	year_of_study, preferred_language, created_at, is_active, is_moderator,
+	degree_level, entry_year`
 
 // scanUser scans a row selected with userColumns. Extra destinations
 // (e.g. password_hash for login) are scanned after the standard columns.
@@ -211,6 +247,7 @@ func scanUser(row pgx.Row, extra ...interface{}) (model.User, error) {
 	dest := append([]interface{}{
 		&u.UserID, &u.Email, &u.Username, &u.DisplayName, &u.DepartmentID,
 		&u.YearOfStudy, &u.PreferredLanguage, &u.CreatedAt, &u.IsActive, &u.IsModerator,
+		&u.DegreeLevel, &u.EntryYear,
 	}, extra...)
 	err := row.Scan(dest...)
 	return u, err

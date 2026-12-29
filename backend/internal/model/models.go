@@ -10,7 +10,8 @@ import "time"
 // =====================
 // User — maps to the "user" table
 // =====================
-// A registered student. Email must end with @gms.ndhu.edu.tw.
+// A registered student. Email is their student ID @gms.ndhu.edu.tw;
+// DegreeLevel and EntryYear are generated from it by the database.
 // PasswordHash is NEVER sent in API responses (no json tag).
 type User struct {
 	UserID            int       `json:"user_id"`
@@ -24,6 +25,8 @@ type User struct {
 	CreatedAt         time.Time `json:"created_at"`
 	IsActive          bool      `json:"is_active"`
 	IsModerator       bool      `json:"is_moderator"`
+	DegreeLevel       string    `json:"degree_level"` // "bachelor", "master", "phd"
+	EntryYear         int       `json:"entry_year"`   // 民國 year, e.g. 113
 }
 
 // Author is the public identity shown next to a post, comment, or review.
@@ -46,6 +49,8 @@ type Department struct {
 	NameZH       string `json:"name_zh"`
 	CollegeEN    string `json:"college_en"`
 	CollegeZH    string `json:"college_zh"`
+	// StudentIDCode is the 系所代碼 in digits 5-6 of its students' IDs
+	StudentIDCode *string `json:"student_id_code"`
 }
 
 // =====================
