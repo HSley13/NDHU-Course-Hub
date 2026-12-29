@@ -23,6 +23,7 @@ type User struct {
 	PreferredLanguage string    `json:"preferred_language"`
 	CreatedAt         time.Time `json:"created_at"`
 	IsActive          bool      `json:"is_active"`
+	IsModerator       bool      `json:"is_moderator"`
 }
 
 // Author is the public identity shown next to a post, comment, or review.
