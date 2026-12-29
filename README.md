@@ -50,7 +50,8 @@ A bilingual (English / 中文) campus community platform for National Dong Hwa U
   plus courses shared between your programs (counted once in your total)
 
 ### 💬 Community Board
-- **6 categories**: Campus Life, Hualien Tips, Q&A, Confessions, Academics, Housing
+- **6 built-in categories** (Campus Life, Hualien Tips, Q&A, Confessions, Academics, Housing) plus **student-created
+  categories** (names unique ignoring case, 3 per student per day); moderators can delete one, moving its posts
 - Per-post and per-comment **anonymity toggle** — choose visibility each time you post
 - **Markdown** in posts and comments (GFM tables, task lists, code) with a Write / Preview editor — raw HTML is never rendered
 - Threaded replies (self-referencing comment → parent_comment)
@@ -245,6 +246,7 @@ Chinese), or fuzzy (trigram) matches; with `q`, `sort` defaults to `relevance`
 | Method | Endpoint                           | Description                    | Auth    |
 |--------|------------------------------------|--------------------------------|---------|
 | GET    | `/categories`                      | List board categories          | No      |
+| POST   | `/categories`                      | Create a category (`name_en` and/or `name_zh`, `description`) | Yes |
 | GET    | `/posts`                           | List posts (filter, search, sort, page) | No |
 | GET    | `/posts/:id`                       | Get post with comments         | No      |
 | POST   | `/posts`                           | Create a post                  | Yes     |
@@ -303,6 +305,7 @@ vote, and **409** when repeating the same vote.
 | Method | Endpoint                           | Description                    | Auth |
 |--------|------------------------------------|--------------------------------|------|
 | GET    | `/moderation/reports`              | Pending reports grouped by target, most-reported first | Moderator |
+| DELETE | `/categories/:id?move_to=:id`     | Delete a category, moving its posts first | Moderator |
 | POST   | `/moderation/decisions`            | `{target_type, target_id, action: "remove" \| "dismiss"}` — closes every pending report on that target | Moderator |
 
 There is no way to become a moderator from the app. Grant it in SQL:
