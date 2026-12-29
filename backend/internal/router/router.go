@@ -27,6 +27,7 @@ import (
 	"github.com/HSley13/ndhu-student-hub/internal/config"
 	"github.com/HSley13/ndhu-student-hub/internal/handler"
 	"github.com/HSley13/ndhu-student-hub/internal/middleware"
+	"github.com/HSley13/ndhu-student-hub/internal/storage"
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
@@ -34,9 +35,8 @@ import (
 )
 
 // New creates and returns a fully-wired chi.Router.
-// It takes the DB pool and app config so it can build the handlers
-// and auth middleware.
-func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
+// It takes the DB pool, app config, and the file store for uploads.
+func New(db *pgxpool.Pool, cfg *config.Config, store storage.Store) chi.Router {
 	r := chi.NewRouter()
 
 	// ---- Global middleware ----
