@@ -69,6 +69,7 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 	auditHandler := &handler.AuditHandler{DB: db}
 	bookmarkHandler := &handler.BookmarkHandler{DB: db}
 	followHandler := &handler.FollowHandler{DB: db}
+	moderationHandler := &handler.ModerationHandler{DB: db}
 
 	// Auth middleware factory — validates JWT from HTTP-only cookie
 	authMW := middleware.Auth(cfg.JWTSecret)
@@ -149,6 +150,13 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 			r.Use(authMW)
 			r.Post("/reports", reportHandler.CreateReport)
 			r.Get("/reports", reportHandler.ListReports)
+		})
+
+		// === Moderation (moderators only) ===
+		r.Group(func(r chi.Router) {
+			r.Use(authMW, middleware.RequireModerator(db))
+			r.Get("/moderation/reports", moderationHandler.ListQueue)
+			r.Post("/moderation/decisions", moderationHandler.Decide)
 		})
 
 		// === Academic Progress (auth required) ===
