@@ -1,0 +1,46 @@
+% Title block, abstract and keywords (spans both columns)
+\begin{center}
+  {\sffamily\footnotesize\color{accent} CSIE30600 / CSIEB0290 / DS\_10160 \quad DATABASE SYSTEMS \quad TERM PROJECT REPORT}\\[10pt]
+  {\sffamily\bfseries\LARGE NDHU Student Hub: Designing a Normalized,\\[3pt]
+   Constraint-Driven Relational Backend for a Bilingual Campus Platform}\\[12pt]
+  {\large Sley Hortès \ \zh{(洪士奕)}}\\[2pt]
+  {\small Student ID 411221407 \quad·\quad Department of Computer Science and Information Engineering}\\
+  {\small National Dong Hwa University \zh{國立東華大學}, Hualien, Taiwan}\\[4pt]
+  {\small\sffamily Submitted January 2027}
+\end{center}
+
+\vspace{4pt}
+\noindent\colorbox{codebg}{%
+\begin{minipage}{\dimexpr\textwidth-2\fboxsep\relax}
+\vspace{6pt}
+\setlength{\parindent}{0pt}
+{\sffamily\bfseries\small\color{accent} Abstract}\quad
+\small
+Students at National Dong Hwa University (NDHU) assemble their academic life from scattered
+sources: curriculum PDFs that change with every entry cohort, anonymous forums with no link to
+actual courses, and spreadsheets for tracking graduation credits. We present \emph{NDHU Student Hub},
+a bilingual (English/Traditional Chinese) web application that unifies a course catalog, a
+degree-progress tracker with a graduation audit and prerequisite planner, course reviews, and an
+Instagram-style community board with likes, hashtags, reposts and photo/video posts.
+The system is built on PostgreSQL~16, a Go REST API and a React single-page client, and is deployed
+with Docker. The central thesis of this project is that \emph{the database, not the application,
+should be the authority on correctness}: 18 relations in Boyce--Codd Normal Form enforce the
+domain's rules through 31 foreign keys, 21 \textsc{check} constraints, generated columns derived
+from the student-ID email, partial unique indexes, a view that defines an equivalence relation over
+courses, and two triggers---one computing graph reachability with a recursive query to keep the
+prerequisite graph acyclic, the other using row-level locking to prevent a write-skew anomaly
+when choosing an elective track. Search combines weighted full-text ranking with trigram
+similarity, so English stemming, unsegmented Chinese and misspellings are handled by one indexed
+predicate; on 100{,}000 posts the indexes answer selective queries 30--121$\times$ faster than a
+sequential scan. The project is verified by 123 backend test cases running against a real
+PostgreSQL instance and 92 client tests, and it covers the complete database application cycle
+required by the course: requirements, ER design, mapping, normalization, implementation, testing
+and deployment.
+
+\vspace{5pt}
+{\sffamily\bfseries\small\color{accent} Keywords}\quad
+\small relational design; normalization; BCNF; PostgreSQL; recursive queries; triggers; isolation
+anomalies; full-text search; trigram similarity; web application
+\vspace{6pt}
+\end{minipage}}
+\vspace{10pt}
