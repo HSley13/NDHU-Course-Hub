@@ -6,7 +6,7 @@ import { useAsync } from '../utils/useAsync'
 import { useAuth } from '../utils/AuthContext'
 import { localized } from '../i18n'
 import { Empty, ErrorBox, Loading, PageTitle, TimeAgo } from '../components/ui'
-import VoteButtons from '../components/VoteButtons'
+import LikeButton from '../components/LikeButton'
 import { markdownExcerpt } from '../utils/markdown'
 import Highlight from '../components/Highlight'
 import { BookmarkButton } from '../components/ToggleButtons'
@@ -153,9 +153,8 @@ export function PostMeta({ post, category }) {
 function PostCard({ post, category, query }) {
   const { t } = useTranslation()
   return (
-    <article className="card flex gap-3 transition hover:border-slate-300">
-      <VoteButtons vertical targetType="post" targetId={post.post_id} score={post.score} userVote={post.user_vote} />
-      <div className="min-w-0 flex-1">
+    <article className="card transition hover:border-slate-300">
+      <div className="min-w-0">
         <PostMeta post={post} category={category} />
         <Link to={`/board/${post.post_id}`} className="mt-1 block">
           <h2 className="font-semibold text-slate-900 hover:text-accent"><Highlight text={post.title} query={query} /></h2>
@@ -164,7 +163,8 @@ function PostCard({ post, category, query }) {
           </p>
         </Link>
         <div className="mt-2 flex items-center gap-3 text-xs text-slate-500">
-          <span>{t('board.comments', { count: post.comment_count })}</span>
+          <LikeButton small targetType="post" targetId={post.post_id} liked={post.liked} count={post.like_count} />
+          <span>💬 {t('board.comments', { count: post.comment_count })}</span>
           <BookmarkButton postId={post.post_id} bookmarked={post.is_bookmarked} />
         </div>
       </div>

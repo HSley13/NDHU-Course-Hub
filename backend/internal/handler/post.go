@@ -74,16 +74,16 @@ const (
 )
 
 // postSelect is the shared SELECT for posts. $1 is always the viewer's
-// user_id (0 when logged out) and is used for user_vote and is_bookmarked.
+// user_id (0 when logged out) and is used for liked and is_bookmarked.
 const postSelect = `SELECT p.post_id, p.user_id, u.username, u.display_name,
 	p.category_id, p.course_id, c.course_code, p.title, p.body,
 	p.is_anonymous, p.language, p.created_at, p.updated_at,
-	COALESCE((SELECT SUM(v.vote_value) FROM vote v
-	          WHERE v.target_type = 'post' AND v.target_id = p.post_id), 0) AS score,
+	(SELECT COUNT(*) FROM content_like l
+	  WHERE l.target_type = 'post' AND l.target_id = p.post_id) AS like_count,
 	(SELECT COUNT(*) FROM comment cm
 	  WHERE cm.post_id = p.post_id AND cm.is_deleted = false) AS comment_count,
-	COALESCE((SELECT v.vote_value FROM vote v
-	          WHERE v.target_type = 'post' AND v.target_id = p.post_id AND v.user_id = $1), 0) AS user_vote,
+	EXISTS (SELECT 1 FROM content_like l
+	        WHERE l.target_type = 'post' AND l.target_id = p.post_id AND l.user_id = $1) AS liked,
 	EXISTS (SELECT 1 FROM bookmark bm WHERE bm.post_id = p.post_id AND bm.user_id = $1) AS is_bookmarked
 	FROM post p
 	JOIN "user" u ON u.user_id = p.user_id
@@ -97,7 +97,7 @@ func scanPost(row pgx.Row, viewerID int) (model.Post, error) {
 		&p.PostID, &p.UserID, &author.Username, &author.DisplayName,
 		&p.CategoryID, &p.CourseID, &p.CourseCode, &p.Title, &p.Body,
 		&p.IsAnonymous, &p.Language, &p.CreatedAt, &p.UpdatedAt,
-		&p.Score, &p.CommentCount, &p.UserVote, &p.IsBookmarked,
+		&p.LikeCount, &p.CommentCount, &p.Liked, &p.IsBookmarked,
 	)
 	if err != nil {
 		return p, err
@@ -187,7 +187,7 @@ func (h *PostHandler) ListPosts(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case sort == "top":
-		query += ` ORDER BY score DESC, p.created_at DESC`
+		query += ` ORDER BY like_count DESC, p.created_at DESC`
 	case sort == "relevance" && relevance != "":
 		query += ` ORDER BY ` + relevance + ` DESC, p.created_at DESC`
 	default:
@@ -260,11 +260,11 @@ func (h *PostHandler) GetPost(w http.ResponseWriter, r *http.Request) {
 		`SELECT cm.comment_id, cm.post_id, cm.user_id, u.username, u.display_name,
 		        cm.parent_comment_id, cm.body, cm.is_anonymous, cm.is_deleted,
 		        cm.created_at, cm.updated_at,
-		        COALESCE((SELECT SUM(v.vote_value) FROM vote v
-		                  WHERE v.target_type = 'comment' AND v.target_id = cm.comment_id), 0),
-		        COALESCE((SELECT v.vote_value FROM vote v
-		                  WHERE v.target_type = 'comment' AND v.target_id = cm.comment_id
-		                    AND v.user_id = $2), 0)
+		        (SELECT COUNT(*) FROM content_like l
+		          WHERE l.target_type = 'comment' AND l.target_id = cm.comment_id),
+		        EXISTS (SELECT 1 FROM content_like l
+		                WHERE l.target_type = 'comment' AND l.target_id = cm.comment_id
+		                  AND l.user_id = $2)
 		 FROM comment cm
 		 JOIN "user" u ON u.user_id = cm.user_id
 		 WHERE cm.post_id = $1
@@ -288,7 +288,7 @@ func (h *PostHandler) GetPost(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(
 			&c.CommentID, &c.PostID, &c.UserID, &author.Username, &author.DisplayName,
 			&c.ParentCommentID, &c.Body, &c.IsAnonymous, &c.IsDeleted,
-			&c.CreatedAt, &c.UpdatedAt, &c.Score, &c.UserVote,
+			&c.CreatedAt, &c.UpdatedAt, &c.LikeCount, &c.Liked,
 		); err != nil {
 			log.Printf("ERROR scanning comment: %v", err)
 			continue
@@ -390,7 +390,7 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 }
 
 // respondPost re-reads a post through postSelect so create/update responses
-// have the same shape (author, score, ...) as GET.
+// have the same shape (author, like_count, ...) as GET.
 func (h *PostHandler) respondPost(w http.ResponseWriter, r *http.Request, status, postID, viewerID int) {
 	p, err := h.getPost(r.Context(), postID, viewerID)
 	if err != nil {

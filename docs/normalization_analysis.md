@@ -186,24 +186,21 @@ Same structure as post. Self-referencing FK (parent_comment_id) doesn't create a
 
 ---
 
-### 8. vote
+### 8. content_like
 
-| Attribute   | Type    |
-|-------------|---------|
-| vote_id     | PK      |
-| user_id     | FK      |
-| target_type | non-key |
-| target_id   | non-key |
-| vote_value  | non-key |
-| created_at  | non-key |
+| Attribute   | Type        |
+|-------------|-------------|
+| user_id     | PK, FK      |
+| target_type | PK          |
+| target_id   | PK          |
+| created_at  | non-key     |
 
 **Functional dependencies:**
-- vote_id → all other attributes
-- (user_id, target_type, target_id) → vote_value, created_at (candidate key via UNIQUE constraint)
+- (user_id, target_type, target_id) → created_at
 
-Both determinants are superkeys.
+The only determinant is the whole primary key. (It replaced an up/down `vote` table that had a surrogate `vote_id` plus a UNIQUE on the same three columns; a like carries no value, so the natural key is enough.)
 
-**Note on polymorphic pattern:** The (target_type, target_id) pair doesn't have a formal FK constraint because it references different tables depending on target_type. This is a known trade-off — referential integrity for votes is enforced at the application layer. The alternative (separate `post_vote` and `comment_vote` tables) would be fully normalized but adds complexity for a simple feature.
+**Note on polymorphic pattern:** The (target_type, target_id) pair doesn't have a formal FK constraint because it references different tables depending on target_type. This is a known trade-off — referential integrity for likes is enforced at the application layer. The alternative (separate `post_like` and `comment_like` tables) would be fully normalized but adds complexity for a simple feature.
 
 **Verdict: BCNF** ✓
 
@@ -253,7 +250,7 @@ Both determinants are superkeys. No transitive dependencies — `semester_taken`
 **Functional dependencies:**
 - report_id → all other attributes
 
-Simple single-key table. Same polymorphic note as vote applies to (target_type, target_id).
+Simple single-key table. Same polymorphic note as content_like applies to (target_type, target_id).
 
 `resolved_by` depends on the report (who closed *this* report), not on the target: two reports on the same post may in principle be closed by different moderators, so (target_type, target_id) → resolved_by does not hold and there is no transitive dependency. The CHECK linking `status` and `resolved_at` is a row-level integrity rule, not a functional dependency.
 
@@ -321,7 +318,7 @@ None of these non-key attributes depend on each other — `grade` doesn't determ
 | category          | ✓   | ✓   | ✓   | ✓    | |
 | post              | ✓   | ✓   | ✓   | ✓    | |
 | comment           | ✓   | ✓   | ✓   | ✓    | self-referencing FK |
-| vote              | ✓   | ✓   | ✓   | ✓    | polymorphic target |
+| content_like      | ✓   | ✓   | ✓   | ✓    | polymorphic target |
 | course_review     | ✓   | ✓   | ✓   | ✓    | 2 candidate keys |
 | report            | ✓   | ✓   | ✓   | ✓    | polymorphic target |
 | user_enrollment ★ | ✓   | ✓   | ✓   | ✓    | 2 candidate keys |

@@ -286,5 +286,9 @@
     "noMove": "—（僅限沒有貼文時）",
     "delete": "刪除分類",
     "confirmDelete": "確定要刪除分類「{{name}}」嗎？"
+  },
+  "likes": {
+    "like": "按讚",
+    "unlike": "收回讚"
   }
 }

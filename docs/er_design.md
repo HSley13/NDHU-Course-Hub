@@ -80,14 +80,13 @@
 - updated_at (TIMESTAMP)
 - is_deleted (BOOLEAN, default FALSE)
 
-### 8. Vote
-- **vote_id** (PK, SERIAL)
-- user_id (FK → User, NOT NULL)
-- target_type (ENUM: 'post', 'comment')
-- target_id (INT, NOT NULL) — post_id or comment_id
-- vote_value (SMALLINT, CHECK: -1 or 1) — -1 = downvote, 1 = upvote
+### 8. ContentLike
+- **user_id** (PK part, FK → User)
+- **target_type** (PK part, ENUM: 'post', 'comment')
+- **target_id** (PK part, INT) — post_id or comment_id
 - created_at (TIMESTAMP)
-- UNIQUE(user_id, target_type, target_id) — one vote per user per target
+- PRIMARY KEY(user_id, target_type, target_id) — one like per user per target
+- Replaced the earlier up/down `vote` table: the board is Instagram-style, so a post's popularity is its like count
 
 ### 9. CourseReview
 - **review_id** (PK, SERIAL)
@@ -213,8 +212,8 @@ feed shows new posts and reviews for the courses they follow.
 9. User → Comment: One-to-Many
    - A user can write many comments
 
-10. User → Vote: One-to-Many
-    - A user can cast many votes (one per target)
+10. User → ContentLike: One-to-Many
+    - A user can like many posts and comments (once each)
     - Composite unique constraint: (user_id, target_type, target_id)
 
 11. User → CourseReview: One-to-Many
@@ -271,7 +270,7 @@ feed shows new posts and reviews for the courses they follow.
 | Post ↔ Comment              | 1:N         |
 | Comment ↔ Comment           | 1:N (self)  |
 | User ↔ Comment              | 1:N         |
-| User ↔ Vote                 | 1:N         |
+| User ↔ ContentLike          | 1:N         |
 | User ↔ CourseReview          | 1:N         |
 | Course ↔ CourseReview        | 1:N         |
 | User ↔ Report               | 1:N         |
@@ -288,11 +287,11 @@ feed shows new posts and reviews for the courses they follow.
 ## Business Rules / Constraints
 
 1. **Student-only registration**: email MUST be a student ID address, `^[468][0-9]{3}[0-9a-z]{2}[0-9]{3}@gms.ndhu.edu.tw$` (degree digit, 3-digit entry year, 2-character department code, class digit, 2-digit serial). Staff addresses use names, so they are rejected. Registration fills department_id from the department code when it is one of ours.
-2. **One vote per target**: UNIQUE(user_id, target_type, target_id)
+2. **One like per target**: PRIMARY KEY(user_id, target_type, target_id); liking again is a no-op
 3. **One review per course per user**: UNIQUE(user_id, course_id)
 4. **Anonymity is per-item**: each post, comment, and review has its own is_anonymous flag
-5. **Soft deletes**: posts and comments use is_deleted flag (preserve data integrity for votes/reports)
-6. **Cascading**: deleting a post should cascade to its comments, votes, and reports
+5. **Soft deletes**: posts and comments use is_deleted flag (preserve data integrity for likes/reports)
+6. **Cascading**: deleting a post should cascade to its comments, likes, and reports
 7. **Language field on posts**: indicates the language the content was written in (not a translation)
 8. **UI language preference**: stored on User, determines interface language (labels, buttons, navigation)
 9. ★ **One enrollment per program per user**: UNIQUE(user_id, program_id)

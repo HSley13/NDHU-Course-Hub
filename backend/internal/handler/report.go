@@ -1,6 +1,6 @@
 // Content moderation report handlers.
 //
-// Same polymorphic pattern as votes:
+// Same polymorphic pattern as likes:
 //
 //	target_type  = 'post' | 'comment' | 'review'   (report_target_enum)
 //	target_id    = the ID of the target row

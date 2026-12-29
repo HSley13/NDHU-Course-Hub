@@ -181,21 +181,21 @@ CREATE TABLE comment (
 );
 
 -- =====================
--- 8. VOTE
+-- 8. CONTENT_LIKE
 -- =====================
--- Polymorphic voting: target_type tells us whether target_id refers
--- to a post_id or a comment_id. vote_value is +1 (upvote) or -1 (downvote).
--- The UNIQUE constraint ensures one vote per user per target.
-CREATE TYPE vote_target_enum AS ENUM ('post', 'comment');
+-- Instagram-style likes (♥) on posts and comments. Polymorphic:
+-- target_type tells whether target_id is a post_id or a comment_id, so
+-- one table serves both. The composite PRIMARY KEY allows one like per
+-- user per target, so liking twice is a no-op; there is no surrogate id.
+-- ("like" is an SQL keyword, hence the name.)
+CREATE TYPE like_target_enum AS ENUM ('post', 'comment');
 
-CREATE TABLE vote (
-    vote_id         SERIAL              PRIMARY KEY,
+CREATE TABLE content_like (
     user_id         INT                 NOT NULL REFERENCES "user"(user_id) ON DELETE CASCADE,
-    target_type     vote_target_enum    NOT NULL,
+    target_type     like_target_enum    NOT NULL,
     target_id       INT                 NOT NULL,
-    vote_value      INT                 NOT NULL CHECK (vote_value IN (-1, 1)),
     created_at      TIMESTAMP           NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (user_id, target_type, target_id)
+    PRIMARY KEY (user_id, target_type, target_id)
 );
 
 -- =====================
@@ -222,7 +222,7 @@ CREATE TABLE course_review (
 -- 10. REPORT
 -- =====================
 -- Users can report posts, comments, or reviews for moderation.
--- Polymorphic target pattern (same as Vote).
+-- Polymorphic target pattern (same as content_like).
 -- resolved_by: the moderator who closed the report (NULL while pending,
 --   or if that moderator's account was later deleted).
 -- The CHECK keeps status and resolved_at consistent: a report has a
@@ -429,8 +429,9 @@ CREATE INDEX idx_comment_post ON comment(post_id, created_at ASC)
 CREATE INDEX idx_comment_parent ON comment(parent_comment_id)
     WHERE parent_comment_id IS NOT NULL;
 
--- Votes: quickly check if a user already voted on something
-CREATE INDEX idx_vote_target ON vote(target_type, target_id);
+-- Likes: count a post's or comment's likes (the PK starts with user_id,
+-- which only helps "did I like this?")
+CREATE INDEX idx_like_target ON content_like(target_type, target_id);
 
 -- Course reviews: list all reviews for a course
 CREATE INDEX idx_review_course ON course_review(course_id, created_at DESC);
