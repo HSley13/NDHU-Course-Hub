@@ -7,6 +7,7 @@ import { useAuth } from '../utils/AuthContext'
 import { currentLang, localized } from '../i18n'
 import { ErrorBox, Loading, LoginPrompt, PageTitle } from '../components/ui'
 import MarkdownEditor from '../components/MarkdownEditor'
+import MediaPicker from '../components/MediaPicker'
 
 const ACADEMICS_CATEGORY = 5 // "Academics" — default when posting about a course
 
@@ -25,6 +26,8 @@ export default function NewPostPage() {
     course_code: courseCode,
     is_anonymous: false,
   })
+  const [media, setMedia] = useState([])
+  const [uploading, setUploading] = useState(false)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -44,6 +47,7 @@ export default function NewPostPage() {
         category_id: Number(form.category_id),
         course_code: form.course_code || null,
         language: currentLang(),
+        media_ids: media.map((m) => m.media_id),
       })
       navigate(`/board/${post.post_id}`)
     } catch (err) {
@@ -81,14 +85,17 @@ export default function NewPostPage() {
         </div>
         <div>
           <label className="label" htmlFor="body">{t('board.body')}</label>
-          <MarkdownEditor id="body" required rows={8} value={form.body} onChange={(body) => setForm({ ...form, body })} />
+          <MarkdownEditor id="body" required={media.length === 0} rows={8} value={form.body}
+            onChange={(body) => setForm({ ...form, body })} />
+          {media.length > 0 && <p className="mt-1 text-xs text-slate-500">{t('media.bodyOptional')}</p>}
         </div>
+        <MediaPicker value={media} onChange={setMedia} onUploadingChange={setUploading} max={10} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="flex items-center gap-2 text-sm text-slate-600">
             <input type="checkbox" checked={form.is_anonymous} onChange={set('is_anonymous')} />
             {t('common.postAnonymously')}
           </label>
-          <button type="submit" className="btn-primary" disabled={busy}>{busy ? t('common.saving') : t('board.publish')}</button>
+          <button type="submit" className="btn-primary" disabled={busy || uploading}>{busy ? t('common.saving') : t('board.publish')}</button>
         </div>
       </form>
     </div>

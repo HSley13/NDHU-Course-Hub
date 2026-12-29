@@ -19,6 +19,7 @@ type Config struct {
 	JWTSecret   string
 	JWTExpiry   time.Duration
 	FrontendURL string
+	UploadDir   string // where uploaded photos and videos are stored
 }
 
 // DatabaseConfig holds PostgreSQL connection details.
@@ -69,6 +70,7 @@ func Load() (*Config, error) {
 		JWTSecret:   getEnv("JWT_SECRET", DefaultJWTSecret),
 		JWTExpiry:   jwtExpiry,
 		FrontendURL: getEnv("FRONTEND_URL", "http://localhost:5173"),
+		UploadDir:   getEnv("UPLOAD_DIR", "uploads"),
 	}, nil
 }
 

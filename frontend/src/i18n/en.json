@@ -303,5 +303,18 @@
     "commentPlaceholder": "Add a comment (optional)…",
     "reposted": "{{name}} reposted",
     "removed": "The original post was removed."
+  },
+  "media": {
+    "add": "Photo / video",
+    "remove": "Remove",
+    "uploading": "Uploading {{count}}…",
+    "limits": "Up to {{max}} · images ≤ 10 MB · MP4/WebM ≤ 50 MB",
+    "tooMany": "You can attach up to {{max}}.",
+    "imageTooLarge": "images can be up to 10 MB",
+    "videoTooLarge": "videos can be up to 50 MB",
+    "badType": "only JPEG, PNG, GIF, WebP images and MP4, WebM videos",
+    "more": "+{{count}}",
+    "gallery": "Photos and videos",
+    "bodyOptional": "Text is optional when you add a photo or video."
   }
 }

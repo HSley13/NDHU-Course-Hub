@@ -185,6 +185,16 @@ feed shows new posts and reviews for the courses they follow.
 in the post text; storing the pairs makes "posts tagged #x" and "trending tags"
 index lookups. The API rewrites a post's tags in the same transaction as the post.
 
+### 17. Media — Photos and Videos
+- **media_id** (PK, SERIAL)
+- uploader_id (FK → User, NOT NULL)
+- storage_key (VARCHAR, UNIQUE) — random file name in object storage
+- mime_type (CHECK: jpeg/png/gif/webp images, mp4/webm videos) — image vs video follows from it
+- size_bytes (INT, > 0)
+- created_at (TIMESTAMP)
+- post_id (FK → Post, nullable), comment_id (FK → Comment, nullable) — CHECK at most one is set; both NULL = uploaded, not yet attached
+- position (SMALLINT) — order within the post or comment
+
 
 ## Relationships
 
@@ -295,6 +305,9 @@ index lookups. The API rewrites a post's tags in the same transaction as the pos
 | User ↔ Course (follow)      | M:N         |
 | Post ↔ Hashtag              | M:N         |
 | Post ↔ Post (repost)        | 1:N (self, opt) |
+| User ↔ Media (uploader)     | 1:N         |
+| Post ↔ Media                | 1:N (opt)   |
+| Comment ↔ Media             | 1:N (opt)   |
 
 
 ## Business Rules / Constraints
@@ -314,6 +327,7 @@ index lookups. The API rewrites a post's tags in the same transaction as the pos
 12. ★ **Progress calculation**: credits_completed / required_credits computed at query time, not stored (avoids stale data)
 13. **Course equivalence**: courses in the same department with the same English name (e.g. BM_E111 / BM_E201 "Statistics II") are the same real course listed in two programs; completing either one counts for both. Derived by the `course_equivalence` view, never stored.
 14. **Acyclic prerequisites**: no course may (directly or transitively) require itself — CHECK for the direct case, a trigger with a recursive query for longer cycles. A prerequisite counts as met when the student completed it or an equivalent course.
+20. **Media**: images (JPEG/PNG/GIF/WebP, ≤ 10 MB) and videos (MP4/WebM, ≤ 50 MB); the type is detected from the file's content, not its name. Up to 10 per post and 4 per comment; only the uploader can attach an upload, and only once. Media of a deleted post or comment are no longer served.
 19. **Reposts**: reposting a repost reposts the original, so repost_of_id never chains. A student has at most one live repost of a post; deleting it is "un-reposting".
 18. **Hashtags**: `#word` in a post's title or body (letters/digits/underscore, any script, at least one letter, ≤ 50 characters, ≤ 30 per post; not inside code). Case-insensitive: stored lowercase.
 15. **One bookmark / follow per pair**: PRIMARY KEY(user_id, post_id) and (user_id, course_id); saving or following twice is a no-op. Deleted (soft-deleted) posts are hidden from saved lists.

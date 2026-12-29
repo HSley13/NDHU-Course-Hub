@@ -7,6 +7,8 @@ import { useAuth } from '../utils/AuthContext'
 import { ErrorBox, Loading, TimeAgo } from '../components/ui'
 import LikeButton from '../components/LikeButton'
 import { EmbeddedPost, RepostButton } from '../components/Repost'
+import MediaPicker from '../components/MediaPicker'
+import MediaGallery from '../components/MediaGallery'
 import ReportButton from '../components/ReportButton'
 import Markdown from '../components/Markdown'
 import { BookmarkButton } from '../components/ToggleButtons'
@@ -60,6 +62,7 @@ export default function PostPage() {
             <>
               {p.title && <h1 className="mt-2 text-xl font-semibold text-slate-900">{p.title}</h1>}
               {p.body && <Markdown className="mt-3">{p.body}</Markdown>}
+              <MediaGallery media={p.media} />
               {p.repost_of_id && <EmbeddedPost original={p.repost_of} />}
               {p.updated_at !== p.created_at && <p className="mt-2 text-xs text-slate-400">({t('common.edited')})</p>}
               <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -135,6 +138,8 @@ function EditPostForm({ post, onDone, onCancel }) {
 function CommentForm({ postId, parentId, onDone, onCancel, autoFocus }) {
   const { t } = useTranslation()
   const [body, setBody] = useState('')
+  const [media, setMedia] = useState([])
+  const [uploading, setUploading] = useState(false)
   const [anonymous, setAnonymous] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -144,8 +149,11 @@ function CommentForm({ postId, parentId, onDone, onCancel, autoFocus }) {
     setBusy(true)
     setError(null)
     try {
-      await api.addComment(postId, { body, is_anonymous: anonymous, parent_comment_id: parentId ?? null })
+      await api.addComment(postId, {
+        body, is_anonymous: anonymous, parent_comment_id: parentId ?? null, media_ids: media.map((m) => m.media_id),
+      })
       setBody('')
+      setMedia([])
       onDone()
     } catch (err) {
       setError(err)
@@ -157,8 +165,9 @@ function CommentForm({ postId, parentId, onDone, onCancel, autoFocus }) {
   return (
     <form onSubmit={submit} className="card space-y-2">
       <ErrorBox error={error} />
-      <MarkdownEditor rows={parentId ? 2 : 3} required autoFocus={autoFocus}
+      <MarkdownEditor rows={parentId ? 2 : 3} required={media.length === 0} autoFocus={autoFocus}
         placeholder={t('board.writeComment')} value={body} onChange={setBody} aria-label={t('board.writeComment')} />
+      <MediaPicker value={media} onChange={setMedia} onUploadingChange={setUploading} max={4} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="flex items-center gap-2 text-sm text-slate-600">
           <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
@@ -166,7 +175,7 @@ function CommentForm({ postId, parentId, onDone, onCancel, autoFocus }) {
         </label>
         <div className="flex gap-2">
           {onCancel && <button type="button" className="btn-secondary" onClick={onCancel}>{t('common.cancel')}</button>}
-          <button type="submit" className="btn-primary" disabled={busy}>{parentId ? t('board.reply') : t('common.submit')}</button>
+          <button type="submit" className="btn-primary" disabled={busy || uploading}>{parentId ? t('board.reply') : t('common.submit')}</button>
         </div>
       </div>
     </form>
@@ -214,7 +223,10 @@ function CommentNode({ comment: c, postId, onChange }) {
                 </div>
               </form>
             ) : (
-              <Markdown className="mt-1 text-sm">{c.body}</Markdown>
+              <>
+                {c.body && <Markdown className="mt-1 text-sm">{c.body}</Markdown>}
+                <MediaGallery media={c.media} />
+              </>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <LikeButton small targetType="comment" targetId={c.comment_id} liked={c.liked} count={c.like_count} />

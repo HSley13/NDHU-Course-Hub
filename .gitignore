@@ -9,6 +9,8 @@ CLAUDE.md
 
 # Go
 backend/bin/
+backend/server
+backend/uploads/
 backend/tmp/
 *.test
 coverage.out

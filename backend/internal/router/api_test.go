@@ -27,6 +27,7 @@ import (
 
 	"github.com/HSley13/ndhu-student-hub/internal/config"
 	"github.com/HSley13/ndhu-student-hub/internal/database"
+	"github.com/HSley13/ndhu-student-hub/internal/storage"
 	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -34,6 +35,7 @@ import (
 var (
 	testServer *httptest.Server
 	testPool   *pgxpool.Pool
+	testStore  *storage.Disk
 )
 
 func TestMain(m *testing.M) {
@@ -97,7 +99,14 @@ func runWithDatabase(m *testing.M) int {
 		JWTExpiry:   time.Hour,
 		FrontendURL: "http://localhost:5173",
 	}
-	testServer = httptest.NewServer(New(pool, cfg))
+	store, err := storage.NewDisk(filepath.Join(os.TempDir(), fmt.Sprintf("ndhu-test-uploads-%d", os.Getpid())))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "creating upload dir: %v\n", err)
+		return 1
+	}
+	defer os.RemoveAll(store.Dir)
+	testStore = store
+	testServer = httptest.NewServer(New(pool, cfg, store))
 	defer testServer.Close()
 
 	return m.Run()

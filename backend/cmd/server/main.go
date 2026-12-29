@@ -26,6 +26,7 @@ import (
 	"github.com/HSley13/ndhu-student-hub/internal/config"
 	"github.com/HSley13/ndhu-student-hub/internal/database"
 	"github.com/HSley13/ndhu-student-hub/internal/router"
+	"github.com/HSley13/ndhu-student-hub/internal/storage"
 )
 
 func main() {
@@ -51,16 +52,24 @@ func main() {
 	defer pool.Close()
 	log.Println("Connected to PostgreSQL")
 
+	// Uploaded photos and videos live on disk, outside the database
+	store, err := storage.NewDisk(cfg.UploadDir)
+	if err != nil {
+		log.Fatalf("FATAL: %v", err)
+	}
+
 	// Step 3: Build the router
 	//
 	// router.New() wires every handler to its route and applies
 	// middleware (CORS, rate limiting, JWT auth).
-	r := router.New(pool, cfg)
+	r := router.New(pool, cfg, store)
 
 	// Step 4: Start the HTTP server
 	srv := &http.Server{
-		Addr:         ":" + cfg.Port,
-		Handler:      r,
+		Addr:    ":" + cfg.Port,
+		Handler: r,
+		// Uploads and video streaming extend these per request
+		// (see handler/media.go)
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 15 * time.Second,
 		IdleTimeout:  60 * time.Second,

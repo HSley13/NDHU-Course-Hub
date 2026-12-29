@@ -167,6 +167,15 @@ type Post struct {
 	RepostOf     *Post     `json:"repost_of"`     // the original; nil if it was deleted
 	RepostCount  int       `json:"repost_count"`
 	Reposted     bool      `json:"reposted"` // the current viewer has reposted it
+	Media        []Media   `json:"media"`
+}
+
+// Media is a photo or video attached to a post or comment.
+type Media struct {
+	MediaID  int    `json:"media_id"`
+	URL      string `json:"url"`
+	MimeType string `json:"mime_type"`
+	Kind     string `json:"kind"` // "image" or "video", derived from MimeType
 }
 
 // =====================
@@ -191,6 +200,7 @@ type Comment struct {
 	LikeCount       int       `json:"like_count"`
 	Liked           bool      `json:"liked"`
 	IsMine          bool      `json:"is_mine"`
+	Media           []Media   `json:"media"`
 }
 
 // =====================

@@ -27,6 +27,7 @@ import (
 	"github.com/HSley13/ndhu-student-hub/internal/config"
 	"github.com/HSley13/ndhu-student-hub/internal/handler"
 	"github.com/HSley13/ndhu-student-hub/internal/middleware"
+	"github.com/HSley13/ndhu-student-hub/internal/storage"
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
@@ -34,9 +35,8 @@ import (
 )
 
 // New creates and returns a fully-wired chi.Router.
-// It takes the DB pool and app config so it can build the handlers
-// and auth middleware.
-func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
+// It takes the DB pool, app config, and the file store for uploads.
+func New(db *pgxpool.Pool, cfg *config.Config, store storage.Store) chi.Router {
 	r := chi.NewRouter()
 
 	// ---- Global middleware ----
@@ -70,6 +70,7 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 	bookmarkHandler := &handler.BookmarkHandler{DB: db}
 	followHandler := &handler.FollowHandler{DB: db}
 	moderationHandler := &handler.ModerationHandler{DB: db}
+	mediaHandler := &handler.MediaHandler{DB: db, Store: store}
 
 	// Auth middleware factory — validates JWT from HTTP-only cookie
 	authMW := middleware.Auth(cfg.JWTSecret)
@@ -143,6 +144,11 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 			r.Put("/reviews/{id}", reviewHandler.UpdateReview)
 			r.Delete("/reviews/{id}", reviewHandler.DeleteReview)
 		})
+
+		// === Photos and videos ===
+		r.With(authMW).Post("/uploads", mediaHandler.Upload)
+		r.With(authMW).Delete("/uploads/{id}", mediaHandler.DeleteUpload)
+		r.With(optionalAuthMW).Get("/media/{key}", mediaHandler.Serve)
 
 		// === Likes (auth required; counts come with posts and comments) ===
 		r.With(authMW).Put("/likes/{type}/{id}", likeHandler.Like)
