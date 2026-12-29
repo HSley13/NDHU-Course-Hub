@@ -163,6 +163,10 @@ type Post struct {
 	IsMine       bool      `json:"is_mine"`
 	IsBookmarked bool      `json:"is_bookmarked"` // saved by the current viewer
 	Hashtags     []string  `json:"hashtags"`      // lowercase, without #
+	RepostOfID   *int      `json:"repost_of_id"`  // set when this is a repost
+	RepostOf     *Post     `json:"repost_of"`     // the original; nil if it was deleted
+	RepostCount  int       `json:"repost_count"`
+	Reposted     bool      `json:"reposted"` // the current viewer has reposted it
 }
 
 // =====================

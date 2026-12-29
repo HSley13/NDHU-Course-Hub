@@ -86,7 +86,12 @@ const postSelect = `SELECT p.post_id, p.user_id, u.username, u.display_name,
 	        WHERE l.target_type = 'post' AND l.target_id = p.post_id AND l.user_id = $1) AS liked,
 	EXISTS (SELECT 1 FROM bookmark bm WHERE bm.post_id = p.post_id AND bm.user_id = $1) AS is_bookmarked,
 	ARRAY(SELECT h.name FROM post_hashtag ph JOIN hashtag h ON h.tag_id = ph.tag_id
-	      WHERE ph.post_id = p.post_id ORDER BY h.name COLLATE "C") AS hashtags
+	      WHERE ph.post_id = p.post_id ORDER BY h.name COLLATE "C") AS hashtags,
+	p.repost_of_id,
+	(SELECT COUNT(*) FROM post rp
+	  WHERE rp.repost_of_id = p.post_id AND rp.is_deleted = false) AS repost_count,
+	EXISTS (SELECT 1 FROM post rp
+	        WHERE rp.repost_of_id = p.post_id AND rp.user_id = $1 AND rp.is_deleted = false) AS reposted
 	FROM post p
 	JOIN "user" u ON u.user_id = p.user_id
 	LEFT JOIN course c ON c.course_id = p.course_id`
@@ -100,6 +105,7 @@ func scanPost(row pgx.Row, viewerID int) (model.Post, error) {
 		&p.CategoryID, &p.CourseID, &p.CourseCode, &p.Title, &p.Body,
 		&p.IsAnonymous, &p.Language, &p.CreatedAt, &p.UpdatedAt,
 		&p.LikeCount, &p.CommentCount, &p.Liked, &p.IsBookmarked, &p.Hashtags,
+		&p.RepostOfID, &p.RepostCount, &p.Reposted,
 	)
 	if err != nil {
 		return p, err
@@ -114,10 +120,53 @@ func scanPost(row pgx.Row, viewerID int) (model.Post, error) {
 
 // getPost loads one non-deleted post as seen by viewerID.
 func (h *PostHandler) getPost(ctx context.Context, postID, viewerID int) (model.Post, error) {
-	return scanPost(h.DB.QueryRow(ctx,
+	p, err := scanPost(h.DB.QueryRow(ctx,
 		postSelect+` WHERE p.post_id = $2 AND p.is_deleted = false`,
 		viewerID, postID,
 	), viewerID)
+	if err != nil {
+		return p, err
+	}
+	posts := []model.Post{p}
+	err = attachOriginals(ctx, h.DB, posts, viewerID)
+	return posts[0], err
+}
+
+// attachOriginals fills RepostOf for the reposts in posts, loading all the
+// originals in one query. Deleted originals are left nil.
+func attachOriginals(ctx context.Context, db *pgxpool.Pool, posts []model.Post, viewerID int) error {
+	ids := []int{}
+	for _, p := range posts {
+		if p.RepostOfID != nil {
+			ids = append(ids, *p.RepostOfID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := db.Query(ctx,
+		postSelect+` WHERE p.post_id = ANY($2) AND p.is_deleted = false`, viewerID, ids)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	originals := map[int]*model.Post{}
+	for rows.Next() {
+		o, err := scanPost(rows, viewerID)
+		if err != nil {
+			return err
+		}
+		originals[o.PostID] = &o
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for i := range posts {
+		if posts[i].RepostOfID != nil {
+			posts[i].RepostOf = originals[*posts[i].RepostOfID]
+		}
+	}
+	return nil
 }
 
 // ListPosts returns a page of posts, newest first by default.
@@ -227,6 +276,11 @@ func (h *PostHandler) ListPosts(w http.ResponseWriter, r *http.Request) {
 	hasMore := len(posts) > limit
 	if hasMore {
 		posts = posts[:limit]
+	}
+	if err := attachOriginals(r.Context(), h.DB, posts, viewerID); err != nil {
+		log.Printf("ERROR loading reposted posts: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to fetch posts")
+		return
 	}
 
 	respondJSON(w, http.StatusOK, map[string]interface{}{
