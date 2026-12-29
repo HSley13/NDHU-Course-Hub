@@ -437,6 +437,31 @@ CREATE TABLE post_hashtag (
     PRIMARY KEY (post_id, tag_id)
 );
 
+-- =====================
+-- 17. MEDIA
+-- =====================
+-- Photos and videos on posts and comments. The file lives in object
+-- storage (a directory on the server for now, S3 later) under
+-- storage_key, a random name; the row holds what the app needs to serve it.
+-- An upload starts unattached (post_id and comment_id NULL) and is attached
+-- when the post or comment is published; position orders a post's media.
+-- Whether it is an image or a video follows from mime_type, so no separate
+-- "kind" column is stored (it would be a transitive dependency).
+CREATE TABLE media (
+    media_id        SERIAL          PRIMARY KEY,
+    uploader_id     INT             NOT NULL REFERENCES "user"(user_id) ON DELETE CASCADE,
+    storage_key     VARCHAR(100)    NOT NULL UNIQUE,
+    mime_type       VARCHAR(50)     NOT NULL
+                    CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/gif', 'image/webp',
+                                         'video/mp4', 'video/webm')),
+    size_bytes      INT             NOT NULL CHECK (size_bytes > 0),
+    created_at      TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    post_id         INT             REFERENCES post(post_id) ON DELETE CASCADE,
+    comment_id      INT             REFERENCES comment(comment_id) ON DELETE CASCADE,
+    position        SMALLINT        NOT NULL DEFAULT 0 CHECK (position >= 0),
+    CHECK (post_id IS NULL OR comment_id IS NULL)   -- attached to at most one thing
+);
+
 -- =============================================================
 -- INDEXES
 -- =============================================================
@@ -518,6 +543,12 @@ CREATE INDEX idx_follow_course ON course_follow(course_id);
 
 -- Hashtags: posts with a given tag (the PK covers "tags of a post")
 CREATE INDEX idx_post_hashtag_tag ON post_hashtag(tag_id);
+
+-- Media: a post's or comment's attachments, and a user's pending uploads
+CREATE INDEX idx_media_post ON media(post_id, position) WHERE post_id IS NOT NULL;
+CREATE INDEX idx_media_comment ON media(comment_id, position) WHERE comment_id IS NOT NULL;
+CREATE INDEX idx_media_unattached ON media(uploader_id)
+    WHERE post_id IS NULL AND comment_id IS NULL;
 
 -- =============================================================
 -- VIEWS

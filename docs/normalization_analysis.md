@@ -329,6 +329,7 @@ None of these non-key attributes depend on each other — `grade` doesn't determ
 | course_follow     | ✓   | ✓   | ✓   | ✓    | composite key, M:N |
 | hashtag           | ✓   | ✓   | ✓   | ✓    | name is a candidate key |
 | post_hashtag      | ✓   | ✓   | ✓   | ✓    | all-key, M:N (derived, synced in-transaction) |
+| media             | ✓   | ✓   | ✓   | ✓    | 2 candidate keys, kind derived from mime_type |
 
 ### 14. bookmark / 15. course_follow
 
@@ -357,6 +358,20 @@ forms judge each relation alone, and both are in BCNF). The risk of storing it
 is drift — editing the text without updating the tags. The API removes that risk
 by rewriting a post's tag rows in the same transaction that writes the post. The
 alternative, scanning every post body with a regex per query, can't use an index.
+
+---
+
+### 17. media
+
+**Attributes:** media_id, uploader_id, storage_key, mime_type, size_bytes, created_at, post_id, comment_id, position
+
+**Candidate keys:** media_id, storage_key (UNIQUE).
+
+**Functional dependencies:** media_id → all others; storage_key → all others. Both determinants are keys.
+
+**Design note:** whether a file is an image or a video is determined by `mime_type` (`video/*` vs `image/*`). Storing a `kind` column too would create the transitive dependency media_id → mime_type → kind, so it is computed when needed instead. A medium belongs to a post *or* a comment (two nullable FKs with a CHECK that at most one is set) rather than a polymorphic (target_type, target_id) pair, so both references keep real foreign keys and cascade on delete.
+
+**Verdict: BCNF** ✓
 
 ---
 
@@ -395,4 +410,4 @@ being stored, which would create update anomalies when a prerequisite changes.
 
 `course_equivalence(course_id, equivalent_course_id)` pairs courses with the same English name in the same department. It is a **view**, not a table: the pairs are fully determined by `course.name_en` and `program.department_id`, so storing them would duplicate that information and create an update anomaly (renaming a course would require fixing the pairs by hand). Views add no stored attributes, so they do not affect the normal-form analysis.
 
-**All 17 tables satisfy BCNF.** The only intentional denormalization is the college columns in the department table, which avoids an unnecessary join for a stable 1:1 mapping.
+**All 18 tables satisfy BCNF.** The only intentional denormalization is the college columns in the department table, which avoids an unnecessary join for a stable 1:1 mapping.
