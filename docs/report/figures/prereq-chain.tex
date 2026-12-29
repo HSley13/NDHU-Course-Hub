@@ -1,0 +1,13 @@
+% Prerequisite chain; the dashed edge would close a cycle and is rejected
+\begin{tikzpicture}[font=\sffamily\scriptsize,
+  c/.style={draw=accent, fill=accent!8, rounded corners=2pt, minimum width=16mm, minimum height=7mm, align=center},
+  e/.style={-{Stealth[length=2mm]}, draw=black!70, thick},
+  bad/.style={-{Stealth[length=2mm]}, draw=red!75!black, thick, dashed}]
+\node[c] (a) at (0,0)   {CSIE\_101\\Programming I};
+\node[c] (b) at (2.05,0) {CSIE\_102\\Programming II};
+\node[c] (d) at (4.1,0) {CSIE\_202\\Data Structures};
+\node[c] (f) at (6.15,0) {CSIE\_203\\Algorithms};
+\draw[e] (f) -- (d); \draw[e] (d) -- (b); \draw[e] (b) -- (a);
+\draw[bad] (a.south) .. controls +(0,-1.1) and +(0,-1.1) .. node[below, text=red!75!black]{rejected: CSIE\_101 is reachable from CSIE\_203} (f.south);
+\node[font=\sffamily\tiny, text=black!60] at (3.1,0.75) {arrow: ``requires''};
+\end{tikzpicture}

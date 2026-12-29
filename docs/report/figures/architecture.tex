@@ -1,0 +1,24 @@
+% Three-tier architecture as deployed by docker compose
+\begin{tikzpicture}[font=\sffamily\scriptsize,
+  box/.style={draw=accent, fill=accent!8, rounded corners=2pt, minimum width=27mm, minimum height=7mm, align=center},
+  mw/.style={draw=black!50, fill=white, minimum width=25mm, minimum height=4mm, font=\sffamily\tiny},
+  a/.style={-{Stealth[length=1.8mm]}, thick, draw=black!70}]
+\node[box] (br) at (0,0) {Browser / phone\\React SPA (Vite)};
+\node[box] (ng) at (0,-1.35) {nginx\\static files + reverse proxy};
+\node[box, minimum height=30mm, minimum width=30mm, anchor=north] (api) at (0,-2.3) {};
+\node[font=\sffamily\scriptsize\bfseries, anchor=north] at (api.north) {Go API (chi)};
+\node[mw] (m1) at (0,-3.0) {RealIP · Logger · Recoverer};
+\node[mw] (m2) at (0,-3.5) {CORS · rate limiter (auth)};
+\node[mw] (m3) at (0,-4.0) {JWT cookie auth};
+\node[mw] (m4) at (0,-4.5) {handlers (61 routes)};
+\node[mw] (m5) at (0,-5.0) {pgx connection pool};
+\node[box] (pg) at (-1.6,-6.5) {PostgreSQL 16\\18 relations};
+\node[box] (st) at (1.6,-6.5) {Object storage\\(disk; S3-ready)};
+\draw[a] (br) -- node[right, font=\sffamily\tiny]{HTTPS, JSON, cookie} (ng);
+\draw[a] (ng) -- node[right, font=\sffamily\tiny]{/api/*} (api.north);
+\draw[a] (m5.south) -- (pg.north);
+\draw[a] (m4.east) -| node[right, pos=.7, font=\sffamily\tiny]{uploads} (st.north);
+\begin{scope}[on background layer]
+\node[draw=black!40, dashed, rounded corners, fit=(ng)(api)(pg)(st), inner sep=6pt, label={[font=\sffamily\tiny, text=black!60]south:docker compose: 3 containers + 2 volumes}] {};
+\end{scope}
+\end{tikzpicture}

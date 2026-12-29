@@ -1,0 +1,15 @@
+% Two-session timeline: the row lock serializes concurrent track enrollments
+\begin{tikzpicture}[font=\sffamily\scriptsize, x=1cm, y=0.62cm,
+  ev/.style={fill=white, inner sep=1pt, align=left, font=\sffamily\tiny}]
+\draw[thick, accent] (0,0.6) node[above]{Session A} -- (0,-6.2);
+\draw[thick, black!60] (3.9,0.6) node[above]{Session B} -- (3.9,-6.2);
+\node[ev, anchor=west] at (0.1,0) {BEGIN; INSERT track MIC};
+\node[ev, anchor=west] at (0.1,-0.8) {trigger: lock user row \\ sees 0 other tracks $\checkmark$};
+\node[ev, anchor=east] at (3.8,-2.0) {BEGIN; INSERT track NS};
+\node[ev, anchor=east] at (3.8,-2.8) {trigger: lock user row};
+\draw[line width=2pt, red!70!black] (3.9,-3.2) -- (3.9,-4.5);
+\node[ev, anchor=east, text=red!70!black] at (3.8,-3.85) {waits (503 ms)};
+\node[ev, anchor=west] at (0.1,-4.6) {COMMIT};
+\draw[-{Stealth}, black!60] (0.05,-4.75) -- (3.85,-4.95);
+\node[ev, anchor=east] at (3.8,-5.5) {re-reads: MIC exists \\ \textbf{ERROR 23514}, rollback};
+\end{tikzpicture}
