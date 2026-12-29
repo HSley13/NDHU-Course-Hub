@@ -1,0 +1,23 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+NDHU Student Hub shows that the ideas of a database course are not only exam material but the most
+effective tools for building a correct application. Normalization told us what \emph{not} to store:
+equivalences, progress, search vectors and media kinds are derived, never duplicated. Constraints
+and generated columns turned requirements---``students only'', ``one review per course'', ``one
+live repost''---into facts the database guarantees. Recursive queries computed prerequisite
+closures and kept the graph acyclic; set difference, division and partitioning answered the audit
+and planner questions in single statements; and an understanding of isolation levels revealed a
+write-skew race that ordinary testing would likely never have exposed, which a single row lock
+resolved.
+
+The result is a working, bilingual, containerized platform with 18 BCNF relations, 61 API routes
+and 215 passing tests, which covers every stage of the database application cycle the course
+asks for. Its most satisfying property is perhaps its smallest: somewhere in its catalog,
+\zh{資料庫系統} sits in the row for CSIE30600, one class in an equivalence relation that the
+course itself taught us to define.
+
+\section*{Acknowledgments}
+The author thanks the course instructor and teaching assistants of CSIE30600 Database Systems at
+National Dong Hwa University. Curriculum data are from NDHU's official department websites and
+the Office of Academic Affairs.
