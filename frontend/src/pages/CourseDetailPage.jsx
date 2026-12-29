@@ -248,11 +248,13 @@ function ReviewForm({ code, existing, onDone, onCancel }) {
     e.preventDefault()
     setBusy(true)
     setError(null)
+    // Optional fields: when editing, '' clears a value that was set before
+    const empty = existing ? '' : null
     const data = {
       ...form,
-      body: form.body || null,
-      semester_taken: form.semester_taken || null,
-      grade_received: form.grade_received || null,
+      body: form.body || empty,
+      semester_taken: form.semester_taken || empty,
+      grade_received: form.grade_received || empty,
     }
     try {
       if (existing) await api.updateReview(existing.review_id, data)
@@ -280,12 +282,16 @@ function ReviewForm({ code, existing, onDone, onCancel }) {
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="label" htmlFor="semester">{t('courses.semesterTaken')}</label>
+          <label className="label" htmlFor="semester">
+            {t('courses.semesterTaken')} <span className="font-normal text-slate-400">({t('common.optional')})</span>
+          </label>
           <input id="semester" className="input" maxLength={20} placeholder="113-1"
             value={form.semester_taken} onChange={(e) => set('semester_taken')(e.target.value)} />
         </div>
         <div>
-          <label className="label" htmlFor="grade">{t('courses.gradeReceived')}</label>
+          <label className="label" htmlFor="grade">
+            {t('courses.gradeReceived')} <span className="font-normal text-slate-400">({t('common.optional')})</span>
+          </label>
           <input id="grade" className="input" maxLength={5} placeholder="A"
             value={form.grade_received} onChange={(e) => set('grade_received')(e.target.value)} />
         </div>
