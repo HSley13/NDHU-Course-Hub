@@ -1,0 +1,31 @@
+% Wraps one figure as a cropped, self-contained PDF, for documents that
+% include the figures as images. Built by build-figures.sh, which defines
+% \figname on the command line; uses the report's fonts and colours.
+% The page is sized to the figure by hand (BasicTeX has no standalone class).
+\documentclass{article}
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,shapes.geometric,calc,backgrounds}
+
+\setmainfont{STIX Two Text}
+\setsansfont{Helvetica Neue}
+\setmonofont{Menlo}[Scale=0.80]
+\newfontfamily\zhfont{Heiti TC}
+\newcommand{\zh}[1]{{\zhfont #1}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\definecolor{accent}{HTML}{0F5E9C}
+
+\newsavebox\figbox
+\newlength\figborder
+\setlength\figborder{4pt}
+
+\begin{document}
+\sbox\figbox{\input{figures/\figname}}
+\pdfpagewidth=\dimexpr\wd\figbox+2\figborder\relax
+\pdfpageheight=\dimexpr\ht\figbox+\dp\figbox+2\figborder\relax
+\hoffset=-1in \voffset=-1in
+\shipout\vbox{\kern\figborder\hbox{\kern\figborder\usebox\figbox}}
+\end{document}
