@@ -162,6 +162,7 @@ type Post struct {
 	Liked        bool      `json:"liked"` // liked by the current viewer
 	IsMine       bool      `json:"is_mine"`
 	IsBookmarked bool      `json:"is_bookmarked"` // saved by the current viewer
+	Hashtags     []string  `json:"hashtags"`      // lowercase, without #
 }
 
 // =====================

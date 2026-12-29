@@ -114,6 +114,7 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 		// === Community Board Categories (public) ===
 		r.Get("/categories", postHandler.ListCategories)
 		r.With(authMW).Post("/categories", postHandler.CreateCategory)
+		r.Get("/hashtags/trending", postHandler.TrendingHashtags)
 
 		// === Posts (public read, auth write) ===
 		r.With(optionalAuthMW).Get("/posts", postHandler.ListPosts)
