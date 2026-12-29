@@ -401,24 +401,53 @@ func TestCommunityBoard(t *testing.T) {
 			map[string]interface{}{"body": "x", "parent_comment_id": topID}, nil)
 	})
 
-	t.Run("votes", func(t *testing.T) {
-		voter, _ := registered(t)
-		up := map[string]interface{}{"target_type": "post", "target_id": postID, "value": 1}
-		var v map[string]interface{}
-		voter.expect(http.StatusCreated, "POST", "/votes", up, &v)
-		voter.expect(http.StatusConflict, "POST", "/votes", up, nil)
+	t.Run("likes", func(t *testing.T) {
+		fan, _ := registered(t)
+		other, _ := registered(t)
+		path := fmt.Sprintf("/likes/post/%d", postID)
+		newClient(t).expect(http.StatusUnauthorized, "PUT", path, nil, nil)
 
-		var p map[string]interface{}
-		voter.expect(http.StatusOK, "GET", fmt.Sprintf("/posts/%d", postID), nil, &p)
-		if p["score"].(float64) != 1 || p["user_vote"].(float64) != 1 {
-			t.Errorf("score=%v user_vote=%v", p["score"], p["user_vote"])
+		var res map[string]interface{}
+		fan.expect(http.StatusCreated, "PUT", path, nil, &res)
+		fan.expect(http.StatusOK, "PUT", path, nil, &res) // liking twice is a no-op
+		other.expect(http.StatusCreated, "PUT", path, nil, &res)
+		if res["like_count"].(float64) != 2 || res["liked"] != true {
+			t.Errorf("after two fans: %v", res)
 		}
 
-		down := map[string]interface{}{"target_type": "post", "target_id": postID, "value": -1}
-		voter.expect(http.StatusOK, "POST", "/votes", down, nil)
-		voter.expect(http.StatusOK, "DELETE", fmt.Sprintf("/votes/%d", int(v["vote_id"].(float64))), nil, nil)
-		voter.expect(http.StatusNotFound, "POST", "/votes",
-			map[string]interface{}{"target_type": "post", "target_id": 999999, "value": 1}, nil)
+		var p map[string]interface{}
+		fan.expect(http.StatusOK, "GET", fmt.Sprintf("/posts/%d", postID), nil, &p)
+		if p["like_count"].(float64) != 2 || p["liked"] != true {
+			t.Errorf("like_count=%v liked=%v", p["like_count"], p["liked"])
+		}
+		newClient(t).expect(http.StatusOK, "GET", fmt.Sprintf("/posts/%d", postID), nil, &p)
+		if p["liked"] != false {
+			t.Error("a logged-out viewer hasn't liked it")
+		}
+
+		fan.expect(http.StatusOK, "DELETE", path, nil, &res)
+		if res["like_count"].(float64) != 1 || res["liked"] != false {
+			t.Errorf("after unlike: %v", res)
+		}
+		fan.expect(http.StatusNotFound, "DELETE", path, nil, nil)
+
+		// Comments can be liked too; bad targets are rejected
+		fan.expect(http.StatusCreated, "PUT", fmt.Sprintf("/likes/comment/%d", int(reply["comment_id"].(float64))), nil, nil)
+		fan.expect(http.StatusNotFound, "PUT", "/likes/post/999999", nil, nil)
+		fan.expect(http.StatusBadRequest, "PUT", fmt.Sprintf("/likes/review/%d", postID), nil, nil)
+		fan.expect(http.StatusBadRequest, "PUT", "/likes/post/abc", nil, nil)
+	})
+
+	t.Run("top sorts by likes", func(t *testing.T) {
+		var board struct {
+			Posts []map[string]interface{} `json:"posts"`
+		}
+		viewer.expect(http.StatusOK, "GET", "/posts?sort=top&limit=50", nil, &board)
+		for i := 1; i < len(board.Posts); i++ {
+			if board.Posts[i]["like_count"].(float64) > board.Posts[i-1]["like_count"].(float64) {
+				t.Fatalf("not sorted by likes at %d: %v", i, board.Posts)
+			}
+		}
 	})
 
 	t.Run("soft delete keeps thread", func(t *testing.T) {
