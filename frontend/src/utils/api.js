@@ -92,10 +92,9 @@ export const api = {
   updateReview: (id, data) => put(`/reviews/${id}`, data),
   deleteReview: (id) => del(`/reviews/${id}`),
 
-  // Votes & reports
-  voteSummary: (targetType, targetId) => get('/votes', { target_type: targetType, target_id: targetId }),
-  vote: (targetType, targetId, value) => post('/votes', { target_type: targetType, target_id: targetId, value }),
-  removeVote: (id) => del(`/votes/${id}`),
+  // Likes & reports
+  like: (targetType, targetId) => put(`/likes/${targetType}/${targetId}`),
+  unlike: (targetType, targetId) => del(`/likes/${targetType}/${targetId}`),
   report: (data) => post('/reports', data),
 
   // Saved posts & followed courses

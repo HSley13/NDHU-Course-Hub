@@ -286,5 +286,9 @@
     "noMove": "— (only if it has no posts)",
     "delete": "Delete category",
     "confirmDelete": "Delete the category “{{name}}”?"
+  },
+  "likes": {
+    "like": "Like",
+    "unlike": "Unlike"
   }
 }
