@@ -1,117 +1,1555 @@
-% NDHU Student Hub — Database Systems term project report.
-% Build: docs/report/build.sh  (XeLaTeX, run twice for references)
-\documentclass[10pt,twocolumn,a4paper]{article}
+% NDHU Student Hub — Database Systems term project report (IEEE conference format).
+% Build: docs/report/build.sh
+\documentclass[conference]{IEEEtran}
 
-\usepackage[a4paper,top=20mm,bottom=22mm,left=16mm,right=16mm,columnsep=6.5mm]{geometry}
-\usepackage{fontspec}
+%%% packages %%%
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{CJKutf8}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
-\usepackage{booktabs,tabularx,array,colortbl}
-\usepackage[table,dvipsnames]{xcolor}
+\graphicspath{{figures/pdf/}}  % built by build-figures.sh
+\usepackage{booktabs}
+\usepackage{multirow}
 \usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{hidelinks}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,fit,shapes.geometric,calc,backgrounds}
-\usepackage{caption,subcaption}
-\usepackage{fancyhdr}
-\usepackage{microtype}
-\usepackage{float}
-\usepackage{etoolbox}
-\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, calc}
+\usepackage{enumitem}
+\usepackage{balance}
 
-% ---------- Fonts ----------
-\setmainfont{STIX Two Text}
-\setsansfont{Helvetica Neue}
-\setmonofont{Menlo}[Scale=0.80]
-\newfontfamily\zhfont{Heiti TC}
-\newcommand{\zh}[1]{{\zhfont #1}}
-
-% ---------- Colours ----------
-\definecolor{accent}{HTML}{0F5E9C}
-\definecolor{codebg}{HTML}{F5F7FA}
-\definecolor{codekw}{HTML}{0F5E9C}
-\definecolor{codecm}{HTML}{6A737D}
-\definecolor{codestr}{HTML}{B3541E}
-\definecolor{rulegray}{HTML}{B8C0CC}
-
-% ---------- Section headings (journal style, no extra packages) ----------
-\makeatletter
-\renewcommand\section{\@startsection{section}{1}{\z@}{-2.2ex plus -.5ex minus -.2ex}{1.0ex}%
-  {\normalfont\sffamily\bfseries\large\color{accent}}}
-\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-1.8ex plus -.4ex minus -.2ex}{0.6ex}%
-  {\normalfont\sffamily\bfseries\normalsize}}
-\renewcommand\subsubsection{\@startsection{subsubsection}{3}{\z@}{-1.2ex plus -.2ex}{-0.6em}%
-  {\normalfont\itshape}}
-\renewcommand\@seccntformat[1]{\csname the#1\endcsname.\quad}
-\makeatother
-
-% ---------- Captions ----------
-\captionsetup{font=small,labelfont={sf,bf},labelsep=period,justification=justified,singlelinecheck=true}
-
-% ---------- Code listings ----------
-\lstdefinelanguage{PGSQL}[]{SQL}{
-  morekeywords={RECURSIVE,LATERAL,FILTER,EXCEPT,RETURNING,CONFLICT,NOTHING,ORDINALITY,GENERATED,ALWAYS,STORED,
-    REFERENCES,CASCADE,TRIGGER,FUNCTION,RETURNS,BEGIN,END,IF,THEN,RAISE,EXCEPTION,USING,ERRCODE,HINT,DECLARE,
-    FOUND,NEW,EXECUTE,PROCEDURE,ROWTYPE,LANGUAGE,plpgsql,ENUM,TYPE,VIEW,INDEX,UNIQUE,CHECK,PARTIAL,ANY,ARRAY,
-    unnest,EXISTS,COALESCE,MIN,MAX,COUNT,SUM,ILIKE,BOOLEAN,SERIAL,VARCHAR,TIMESTAMP,INT,SMALLINT,TEXT,CHAR},
-  sensitive=false}
+%%% listing style %%%
 \lstset{
-  basicstyle=\ttfamily\footnotesize,
-  keywordstyle=\color{codekw}\bfseries,
-  commentstyle=\color{codecm}\itshape,
-  stringstyle=\color{codestr},
-  backgroundcolor=\color{codebg},
-  frame=leftline, framerule=1.2pt, rulecolor=\color{accent},
-  xleftmargin=4pt, framexleftmargin=4pt,
-  columns=fullflexible, keepspaces=true,
-  breaklines=true, breakatwhitespace=true,
-  showstringspaces=false, tabsize=2,
-  aboveskip=6pt, belowskip=6pt,
-  captionpos=b,
-  literate={→}{{$\rightarrow$}}1 {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {—}{{---}}1
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\bfseries\color{blue!70!black},
+  commentstyle=\color{gray},
+  stringstyle=\color{red!60!black},
+  breaklines=true,
+  frame=l,
+  framesep=4pt,
+  framerule=0.8pt,
+  rulecolor=\color{blue!40!black},
+  numbers=none,
+  xleftmargin=6pt,
+  aboveskip=6pt,
+  belowskip=6pt,
+  language=SQL,
+  morekeywords={RETURNING,CONFLICT,NOTHING,LATERAL,FILTER,RECURSIVE,
+    ORDINALITY,EXCEPTION,RAISE,ERRCODE,LANGUAGE,plpgsql,USING,GIN,
+    VACUUM,ANALYZE,EXPLAIN,BUFFERS,TEXT,BOOLEAN,SERIAL,BIGSERIAL,
+    GENERATED,ALWAYS,STORED,AS,ENUM,TRIGGER,FUNCTION,BEGIN,END,IF,
+    THEN,RETURN,NEW,VIEW,WITH}
 }
-\renewcommand{\lstlistingname}{Listing}
 
-% ---------- Tables ----------
-\renewcommand{\arraystretch}{1.15}
-\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+%%% running header %%%
+\markboth{NDHU Student Hub: A Relational Campus Platform}%
+{CSIE30600 Database Systems --- Term Project, Fall 2026}
 
-% ---------- Header / footer ----------
-\pagestyle{fancy}
-\fancyhf{}
-\renewcommand{\headrulewidth}{0.4pt}
-\fancyhead[L]{\footnotesize\sffamily NDHU Student Hub: A Relational Campus Platform}
-\fancyhead[R]{\footnotesize\sffamily CSIE30600 Database Systems --- Term Project, Fall 2026}
-\fancyfoot[C]{\footnotesize\sffamily\thepage}
+%%% Chen's ER notation TikZ styles %%%
+\tikzset{
+  entity/.style={rectangle, draw, thick, minimum width=2.2cm, minimum height=0.8cm, fill=white},
+  relationship/.style={diamond, draw, thick, aspect=2, minimum width=1.5cm, fill=white},
+  attribute/.style={ellipse, draw, thin, minimum width=1.2cm, minimum height=0.5cm, font=\scriptsize, fill=white},
+  key attribute/.style={attribute, font=\scriptsize\underline},
+  derived attribute/.style={attribute, dashed},
+  weak entity/.style={entity, double, double distance=1.5pt},
+  ident relationship/.style={relationship, double, double distance=1.5pt},
+}
 
-% ---------- Small helpers ----------
-\newcommand{\code}[1]{\texttt{#1}}
-\newcommand{\tbl}[1]{\textsf{\small #1}}       % table / relation names
-\newcommand{\TODO}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
-
-\raggedbottom
-\setlength{\emergencystretch}{1.5em}
 \begin{document}
 
-\twocolumn[
-\begin{@twocolumnfalse}
-  \input{sections/00-title}
-\end{@twocolumnfalse}
-]
-\thispagestyle{fancy}
+\title{NDHU Student Hub: Designing a Normalized,\\
+Constraint-Driven Relational Backend\\
+for a Bilingual Campus Platform}
 
-\input{sections/01-introduction}
-\input{sections/02-background}
-\input{sections/03-requirements}
-\input{sections/04-conceptual}
-\input{sections/05-logical}
-\input{sections/06-normalization}
-\input{sections/07-algorithms}
-\input{sections/08-application}
-\input{sections/09-testing}
-\input{sections/10-deployment}
-\input{sections/11-evaluation}
-\input{sections/12-discussion}
-\input{sections/13-conclusion}
-\input{sections/references}
+\author{\IEEEauthorblockN{Sley Hort\`es (\begin{CJK}{UTF8}{bsmi}洪士奕\end{CJK}), Student ID 411221407}
+\IEEEauthorblockA{Department of Computer Science and Information Engineering\\
+National Dong Hwa University, Hualien, Taiwan\\
+411221407@gms.ndhu.edu.tw}}
+
+\maketitle
+
+\begin{abstract}
+We design, implement and test a relational backend for a bilingual
+(English/Chinese) campus platform that lets students browse degree
+programs, track academic progress, write course reviews and
+participate in a moderated discussion board. The schema comprises
+18 relations, all verified in Boyce--Codd Normal Form (BCNF),
+enforced by 21 CHECK constraints, 31 foreign keys, 16 partial or
+expression indexes and 2 triggers. Full-text search, trigram similarity and
+substring matching provide typo-tolerant, language-aware search.
+Write-skew anomalies are prevented by materializing conflicts with
+explicit row locks. A Go backend exposes 61 RESTful routes; a React
+single-page application serves as the client. The entire stack is
+containerized with Docker Compose and passes 215 automated tests
+(123 backend, 92 client).
+\end{abstract}
+
+\begin{IEEEkeywords}
+relational database, BCNF normalization, PostgreSQL, full-text search,
+trigram similarity, ER model, concurrency control, bilingual platform
+\end{IEEEkeywords}
+
+%% ================================================================
+\section{Introduction}
+%% ================================================================
+
+A database systems course teaches how to turn real-world requirements
+into a correct, efficient relational schema and the queries that make
+it useful. This project applies every major topic of CSIE30600 to a
+single, working application: a campus platform where students at
+National Dong Hwa University can browse the course catalog by
+department and program, track their academic progress toward a degree,
+write and read course reviews, and participate in a moderated,
+bilingual discussion board.
+
+\subsection{Thesis}
+
+The thesis of this project is that a carefully normalized relational
+design, combined with PostgreSQL's constraint and indexing facilities,
+can enforce most business rules in the database layer --- so they
+hold no matter which code path writes the data, and the application
+validates only for clearer error messages --- while still supporting fast, language-aware search over mixed
+English and Chinese content.
+
+\subsection{Contributions}
+
+The project makes the following contributions:
+
+\begin{enumerate}[leftmargin=*]
+\item A fully normalized 18-relation schema in BCNF, with every
+  functional dependency documented and every normal-form claim
+  verified (Section~\ref{sec:normalization}).
+\item A three-predicate search system (full-text, substring, trigram)
+  that handles English inflection, unsegmented Chinese, and typos in a
+  single query (Section~\ref{sec:search}).
+\item A demonstration that \emph{write skew} --- a concurrency anomaly
+  invisible to na\"ive testing --- can be detected and prevented with
+  a single row lock, confirmed by a reproducible two-session
+  experiment (Section~\ref{sec:concurrency}).
+\item A working, containerized deployment that the course instructor
+  can run with a single command (Section~\ref{sec:deployment}).
+\end{enumerate}
+
+\subsection{Relation to Course Topics}
+
+Table~\ref{tab:course-topics} maps each major course topic to the
+section of this report where it is applied.
+
+\begin{table}[t]
+\centering
+\caption{Mapping of course topics to report sections.}
+\label{tab:course-topics}
+\scriptsize
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Course Topic} & \textbf{Section(s)} \\
+\midrule
+Relational model, algebra       & \ref{sec:relmodel}, \ref{sec:equiv}--\ref{sec:audit} \\
+SQL (DDL, DML, views)           & \ref{sec:logical}, \ref{sec:queries}; Listings \ref{lst:equiv}--\ref{lst:idx} \\
+ER modeling                     & \ref{sec:conceptual} \\
+ER-to-relational mapping        & \ref{sec:logical} \\
+Normalization (BCNF)            & \ref{sec:normalization} \\
+Indexing (B-tree, GIN)          & \ref{sec:search}, \ref{sec:evaluation} \\
+Transactions, concurrency       & \ref{sec:concurrency} \\
+DB programming (triggers, functions) & \ref{sec:prereq}, Table~\ref{tab:mechanisms} \\
+Application design              & \ref{sec:application} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Organization}
+
+The report follows the database design lifecycle: background
+(Section~\ref{sec:background}), requirements analysis (Section~\ref{sec:requirements}), conceptual design
+(Section~\ref{sec:conceptual}), logical design and mapping (Section~\ref{sec:logical}), normalization
+(Section~\ref{sec:normalization}), queries and mechanisms (Section~\ref{sec:queries}), application design
+(Section~\ref{sec:application}), testing (Section~\ref{sec:testing}), deployment (Section~\ref{sec:deployment}), evaluation
+(Section~\ref{sec:evaluation}), discussion (Section~\ref{sec:discussion}) and conclusion (Section~\ref{sec:conclusion}).
+
+%% ================================================================
+\section{Background}\label{sec:background}
+%% ================================================================
+
+\subsection{The Relational Model}\label{sec:relmodel}
+
+The relational model, introduced by Codd~\cite{codd1970}, represents
+data as relations (tables) with tuples (rows) and attributes
+(columns). Each relation has a \emph{schema} that defines its
+attribute names and domains, and a set of \emph{integrity constraints}
+--- primary keys, foreign keys, and domain constraints --- that the
+DBMS enforces on every modification. The model's algebraic foundation
+(selection, projection, join, set operations) provides a basis for
+query languages~\cite{codd1974}.
+
+\subsection{PostgreSQL}
+
+PostgreSQL~\cite{stonebraker1986} is an open-source object-relational
+DBMS that extends the SQL standard~\cite{sql1999} with features we
+rely on: enumerated types, CHECK constraints with arbitrary
+expressions, partial and expression indexes, generated (computed)
+columns, triggers written in PL/pgSQL, recursive common table
+expressions (CTEs), and GIN indexes for full-text and trigram
+search~\cite{pg16doc}.
+
+\subsection{Text Search in PostgreSQL}
+
+PostgreSQL's full-text search parses text into lexemes (stemmed
+tokens), stores them in a \texttt{tsvector} column or expression, and
+matches them against a \texttt{tsquery}. For Chinese, which has no
+spaces between words, we supplement full-text search with substring
+matching (\texttt{ILIKE}) and trigram similarity
+(\texttt{pg\_trgm})~\cite{angell1983,pg16doc}. The combination covers
+English inflection, unsegmented Chinese, and typographic errors.
+
+\subsection{Related Systems}
+
+Campus communities in Taiwan largely live on general forums such as
+PTT (\begin{CJK}{UTF8}{bsmi}批踢踢\end{CJK}) and Dcard, which have
+no structured link to the official catalog. Rating sites such as
+RateMyProfessors collect reviews but not curricula, and commercial
+degree-audit systems compare a transcript with program requirements
+but are institution-facing. Our platform combines catalog, audit and
+community in one schema, so a review, a discussion and a planned
+course all refer to the same \texttt{course} row.
+
+\subsection{Design Guidance}
+
+Kent's tutorial on normal forms~\cite{kent1983} and Karwin's
+catalogue of SQL antipatterns~\cite{karwin2010} informed our schema
+decisions, particularly around polymorphic associations (Section~\ref{sec:poly})
+and denormalization trade-offs (Section~\ref{sec:denorm}).
+
+%% ================================================================
+\section{Requirements Analysis}\label{sec:requirements}
+%% ================================================================
+
+\subsection{Stakeholders}
+
+Three user roles interact with the platform: \emph{students}, who
+browse courses, track progress, write reviews and post on the board;
+\emph{moderators}, who can hide inappropriate content and resolve
+reports; and the \emph{course instructor}, who evaluates the project
+by deploying and testing it.
+
+\subsection{Functional Requirements}
+
+Table~\ref{tab:freq} lists the twelve functional requirements.
+
+\begin{table}[t]
+\centering
+\caption{Functional requirements.}
+\label{tab:freq}
+\scriptsize
+\begin{tabular}{@{}cp{5.8cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Requirement} \\
+\midrule
+FR1  & Register with a valid NDHU student email \\
+FR2  & Log in and log out; sessions persist across tabs \\
+FR3  & Browse departments, programs and courses \\
+FR4  & View prerequisite chains for any course \\
+FR5  & Enroll in a program and track completed courses \\
+FR6  & Write, edit and delete course reviews (one per course) \\
+FR7  & Create, edit and delete board posts with media \\
+FR8  & Comment on posts; threaded replies \\
+FR9  & Like, save and repost content \\
+FR10 & Search posts by keyword with typo tolerance \\
+FR11 & Switch the entire interface between English and Chinese \\
+FR12 & Report content; moderators review and act on reports \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Non-Functional Requirements}
+
+The platform must (NF1)~run offline via Docker Compose on any machine
+with Docker installed, including ARM64 (Raspberry Pi); (NF2)~reject
+invalid data at the database level, not only in the application;
+(NF3)~resist common web vulnerabilities (XSS, CSRF, SQL injection);
+and (NF4)~support 100{,}000 posts without degrading search response
+time beyond one second.
+
+\subsection{From Requirements to Data}
+
+Each functional requirement implies data: FR1 implies a \textsc{user}
+entity with an email domain constraint; FR3 implies \textsc{department},
+\textsc{program} and \textsc{course} entities with foreign-key
+relationships; FR5 implies enrollment and completion tracking; FR6--FR9
+imply content entities (\textsc{post}, \textsc{comment},
+\textsc{review}) with ownership and interaction relations; FR10
+implies search indexes; FR12 implies a \textsc{report} entity.
+
+%% ================================================================
+\section{Conceptual Design}\label{sec:conceptual}
+%% ================================================================
+
+Figure~\ref{fig:er} shows the entity-relationship diagram for the
+NDHU Student Hub schema using Chen's notation~\cite{chen1976}: entity
+types appear as rectangles, relationship types as diamonds, and
+cardinality ratios (1, N, M) label each side of a relationship.
+
+\smallskip
+\noindent\textbf{Note on attribute display.}\quad With ten entity types,
+fourteen relationship types and over 100 attributes, drawing every attribute oval would render
+the diagram unreadable at this scale. Figure~\ref{fig:er} therefore
+shows only entity types and relationship types. The complete attribute
+specification --- with primary keys underlined and foreign keys
+marked --- appears in Table~\ref{tab:relations} (Section~\ref{sec:logical}).
+Figure~\ref{fig:er-detail} shows the \textsc{user} and
+\textsc{course} entities with full Chen's attribute notation as
+a worked example.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{er-diagram}
+\caption{Entity-relationship diagram (Chen's notation). Rectangles
+are entity types; diamonds are relationship types; cardinality
+ratios use 1\,/\,N\,/\,M. Dashed lines indicate polymorphic target
+references (an application-level extension to the standard notation;
+see Section~\ref{sec:poly}). Attributes are listed in
+Table~\protect\ref{tab:relations}.}
+\label{fig:er}
+\end{figure*}
+
+%%% Worked example of Chen's attribute notation %%%
+\begin{figure*}[t]
+\centering
+\resizebox{0.8\textwidth}{!}{%
+\begin{tikzpicture}[node distance=1.0cm and 1.2cm, >=Stealth, font=\small]
+  %% --- USER entity ---
+  \node[entity] (user) {\textsc{User}};
+
+  % key attribute
+  \node[attribute, above left=0.9cm and 1.5cm of user]  (uid) {\underline{user\_id}};
+  % simple attributes
+  \node[attribute, above=1.0cm of user]           (uname) {username};
+  \node[attribute, above right=0.9cm and 1.5cm of user] (email) {email};
+  \node[attribute, left=1.6cm of user]             (pw)    {password\_hash};
+  \node[attribute, below left=0.9cm and 1.5cm of user]  (dname) {display\_name};
+  \node[attribute, below=1.0cm of user]            (yos)   {year\_of\_study};
+  % derived attributes
+  \node[derived attribute, below right=0.9cm and 1.5cm of user] (dlev) {degree\_level};
+  \node[derived attribute, right=1.6cm of user]    (eyear) {entry\_year};
+
+  % lines
+  \foreach \attr in {uid,uname,email,pw,dname,yos,dlev,eyear}
+    \draw (user) -- (\attr);
+
+  %% --- COURSE entity ---
+  \node[entity, right=8cm of user] (course) {\textsc{Course}};
+
+  \node[attribute, above left=0.9cm and 1.4cm of course]  (cid) {\underline{course\_id}};
+  \node[attribute, above=1.0cm of course]           (ccode) {course\_code};
+  \node[attribute, above right=0.9cm and 1.4cm of course] (cname) {name\_en};
+  \node[attribute, right=1.6cm of course]            (czh)   {name\_zh};
+  \node[attribute, below right=0.9cm and 1.4cm of course] (cred) {credits};
+  \node[attribute, below=1.0cm of course]            (typ)   {typical\_year};
+  \node[attribute, below left=0.9cm and 1.4cm of course]  (sem)  {typical\_semester};
+
+  \foreach \attr in {cid,ccode,cname,czh,cred,typ,sem}
+    \draw (course) -- (\attr);
+
+  %% --- relationship: writes (review) ---
+  \node[relationship, below=3.6cm of $(user)!0.5!(course)$] (writes) {writes};
+  \draw (user)   -- node[left,pos=0.4]  {M} (writes);
+  \draw (course) -- node[right,pos=0.4] {N} (writes);
+  \node[below=0.3cm of writes, font=\scriptsize\itshape] {(course\_review)};
+
+\end{tikzpicture}%
+}
+\caption{Worked example: \textsc{User} and \textsc{Course} entities
+in full Chen's notation. Key attributes are \underline{underlined};
+dashed ovals denote derived attributes (generated columns in the
+schema: \texttt{degree\_level} and \texttt{entry\_year} are computed
+from the student email).}
+\label{fig:er-detail}
+\end{figure*}
+
+\subsection{Entities and Relationships}
+
+The schema contains ten entity types and fourteen relationship types:
+
+\begin{itemize}[leftmargin=*]
+\item \textsc{Department}--\textsc{Program}--\textsc{Course}: a
+  department \emph{offers} programs; a program \emph{contains}
+  courses. A course may be \emph{required in} a specific track
+  (elective or core).
+\item \textsc{Course} $\to$ \textsc{Course}: the recursive
+  \emph{requires} (prerequisite) relationship, modeled as a separate
+  M:N relation.
+\item \textsc{User}: registered students. A user \emph{studies in}
+  a department, \emph{enrolls} in programs, and \emph{completes}
+  courses.
+\item \textsc{Post}, \textsc{Comment}, \textsc{Media}: board content.
+  A user \emph{writes} posts; comments form a tree via a
+  self-referencing \emph{replies to} relationship. Media are attached
+  to posts or comments.
+\item \textsc{Review}: a user writes at most one review per course
+  (enforced by a composite UNIQUE constraint).
+\item \textsc{Hashtag}, \textsc{Category}: classification of posts.
+  Posts are \emph{tagged} with hashtags (M:N) and belong to one
+  category (1:N).
+\item \emph{likes}, \emph{reports} and \emph{saves}: relationships
+  between a user and board content. A save (\texttt{bookmark}) always
+  targets a post; likes and reports use polymorphic target references
+  (below).
+\end{itemize}
+
+\subsection{Modeling Decisions}
+
+\textbf{Polymorphic targets.}\quad A like applies to a post or a
+comment, and a report to a post, a comment or a review. Rather than
+one relation per target type, \texttt{content\_like} and
+\texttt{report} each store a (\texttt{target\_type},
+\texttt{target\_id}) pair. This is an application-level convention
+--- a foreign key cannot point to several tables at once --- and we
+document its integrity implications in Section~\ref{sec:poly}.
+
+\textbf{Generated columns.}\quad The student email
+(\texttt{411221407@gms.ndhu.edu.tw}) encodes the degree level (first
+digit: 4 bachelor, 6 master, 8 PhD), the entry year (digits 2--4,
+here 112) and the department (digits 5--6). We extract these as
+\texttt{GENERATED ALWAYS AS (...) STORED} columns, avoiding redundant
+data entry while keeping the values queryable.
+
+\textbf{Recursive prerequisites.}\quad Prerequisites form a directed
+acyclic graph (DAG). A trigger enforces acyclicity on insertion
+(Section~\ref{sec:prereq}).
+
+%% ================================================================
+\section{Logical Design: Mapping to Relations}\label{sec:logical}
+%% ================================================================
+
+The conceptual schema of Section~\ref{sec:conceptual} was mapped to 18 relations
+following the standard ER-to-relational mapping algorithm~\cite{elmasri2016}:
+\begin{enumerate}[leftmargin=*]
+\item Each regular entity type became a relation whose primary key is
+  the entity's key attribute (e.g., \textsc{User} $\to$
+  \texttt{user(\underline{user\_id}, \ldots)}).
+\item Each 1:N relationship was represented by adding a foreign key on
+  the N-side relation referencing the 1-side's primary key (e.g.,
+  \texttt{program.department\_id} $\to$ \texttt{department}).
+\item Each M:N relationship became a separate relation with a
+  composite primary key consisting of the two participating entity
+  keys (e.g., \texttt{post\_hashtag}, \texttt{bookmark}).
+\item Multivalued attributes were resolved during conceptual design;
+  none remain as separate relations.
+\item The recursive \emph{requires} relationship on \textsc{Course}
+  was mapped to the \texttt{course\_prerequisite} relation with two
+  foreign keys referencing the same \texttt{course} relation.
+\end{enumerate}
+No weak entity types are present. Polymorphic associations
+(\texttt{content\_like}, \texttt{report}) are handled at the
+application level (Section~\ref{sec:poly}). Table~\ref{tab:relations} lists the
+resulting 18 relations.
+
+\begin{table*}[t]
+\centering
+\caption{The 18 relations. Primary keys are \underline{underlined};
+foreign keys are marked~$\dagger$; \textit{italic} columns are
+\texttt{GENERATED ALWAYS \ldots\ STORED}.}
+\label{tab:relations}
+\scriptsize
+\begin{tabular}{@{}lp{14cm}@{}}
+\toprule
+\textbf{Relation} & \textbf{Attributes} \\
+\midrule
+department & \underline{department\_id}, name\_en, name\_zh, college\_en, college\_zh, student\_id\_code \\
+program & \underline{program\_id}, department\_id$^\dagger$, name\_en, name\_zh, required\_credits, program\_type, offered\_from, offered\_until \\
+course & \underline{course\_id}, course\_code, program\_id$^\dagger$, name\_en, name\_zh, credits, typical\_year, typical\_semester, required\_in\_track \\
+user & \underline{user\_id}, email, username, password\_hash, display\_name, department\_id$^\dagger$, year\_of\_study, preferred\_language, created\_at, is\_active, is\_moderator, \textit{degree\_level}, \textit{entry\_year} \\
+user\_enrollment & \underline{enrollment\_id}, user\_id$^\dagger$, program\_id$^\dagger$, enrolled\_at, is\_active \\
+course\_completion & \underline{completion\_id}, user\_id$^\dagger$, course\_id$^\dagger$, semester\_taken, grade, status, created\_at \\
+course\_prerequisite & \underline{course\_id$^\dagger$, prereq\_course\_id$^\dagger$} \\
+course\_review & \underline{review\_id}, course\_id$^\dagger$, user\_id$^\dagger$, rating, difficulty, workload, body, is\_anonymous, semester\_taken, grade\_received, created\_at \\
+course\_follow & \underline{user\_id$^\dagger$, course\_id$^\dagger$}, created\_at \\
+category & \underline{category\_id}, name\_en, name\_zh, description\_en, description\_zh, icon, created\_by$^\dagger$, created\_at \\
+post & \underline{post\_id}, user\_id$^\dagger$, category\_id$^\dagger$, course\_id$^\dagger$, title, body, is\_anonymous, language, created\_at, updated\_at, is\_deleted, repost\_of\_id$^\dagger$ \\
+comment & \underline{comment\_id}, post\_id$^\dagger$, user\_id$^\dagger$, parent\_comment\_id$^\dagger$, body, is\_anonymous, created\_at, updated\_at, is\_deleted \\
+content\_like & \underline{user\_id$^\dagger$, target\_type, target\_id}, created\_at \\
+report & \underline{report\_id}, reporter\_id$^\dagger$, target\_type, target\_id, reason, description, status, created\_at, resolved\_at, resolved\_by$^\dagger$ \\
+bookmark & \underline{user\_id$^\dagger$, post\_id$^\dagger$}, created\_at \\
+hashtag & \underline{tag\_id}, name \\
+post\_hashtag & \underline{post\_id$^\dagger$, tag\_id$^\dagger$} \\
+media & \underline{media\_id}, uploader\_id$^\dagger$, storage\_key, mime\_type, size\_bytes, created\_at, post\_id$^\dagger$, comment\_id$^\dagger$, position \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Domains}
+
+Every column has an explicit domain. Closed vocabularies are
+enumerated types (\texttt{CREATE TYPE \ldots\ AS ENUM}): program
+type, degree level, preferred language, completion status, like and
+report targets, report reason and report status. Names and codes are
+\texttt{VARCHAR(n)}, which PostgreSQL rejects rather than truncates
+when too long; free text (post and review bodies) is \texttt{TEXT}.
+Numeric ranges are \texttt{INT} with a CHECK: ratings 1--5, typical
+year 1--6, semester 1--2.
+
+\subsection{Constraints as Executable Requirements}
+
+Table~\ref{tab:mechanisms} summarizes the integrity mechanisms in the
+deployed schema.
+
+\begin{table}[t]
+\centering
+\caption{Integrity mechanisms in the deployed schema (from
+\texttt{pg\_constraint}, \texttt{pg\_indexes}, \texttt{pg\_trigger}).}
+\label{tab:mechanisms}
+\scriptsize
+\begin{tabular}{@{}lrl@{}}
+\toprule
+\textbf{Mechanism} & \textbf{\#} & \textbf{Examples} \\
+\midrule
+Primary key        & 18 & composite keys on all M:N relations \\
+Foreign key        & 31 & \texttt{CASCADE}, \texttt{SET NULL} or \\
+                   &    & \texttt{RESTRICT} per relationship \\
+UNIQUE             & 9  & email, username, (user, course) review \\
+CHECK              & 21 & ratings 1--5, email pattern, \\
+                   &    & exclusive arcs \\
+Generated column   & 2  & degree\_level, entry\_year \\
+Partial / expression index & 16 & 13 partial (e.g.\ one live repost \\
+                   &    & per user), 5 on expressions \\
+                   &    & (\texttt{lower(name)}, \texttt{tsvector}) \\
+Trigger            & 2  & acyclic prerequisites; one \\
+                   &    & track per cohort \\
+View               & 1  & course\_equivalence \\
+Indexes (total)    & 53 & B-tree, GIN (FTS, trigram) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ================================================================
+\section{Normalization}\label{sec:normalization}
+%% ================================================================
+
+All 18 relations are in BCNF. For a relation $R$ with functional
+dependencies $F$, BCNF requires that for every non-trivial FD
+$X \to A$ in $F^+$, $X$ is a superkey of $R$~\cite{kent1983}.
+Table~\ref{tab:bcnf} summarizes the verification.
+
+\subsection{Worked Example: \texttt{user}}
+
+The \texttt{user} relation has three candidate keys:
+$\{\texttt{user\_id}\}$, $\{\texttt{email}\}$, and
+$\{\texttt{username}\}$. The non-trivial FDs are:
+\begin{align*}
+  \texttt{user\_id} &\to \text{all other attributes} \\
+  \texttt{email}    &\to \text{all other attributes} \\
+  \texttt{username} &\to \text{all other attributes}
+\end{align*}
+In each case the left-hand side is a superkey, so the relation is in
+BCNF. The generated columns \texttt{degree\_level} and
+\texttt{entry\_year} depend on \texttt{email}; since \texttt{email}
+is a candidate key, these FDs do not violate BCNF.
+
+\subsection{A Violation We Avoided: Course Completion}
+
+An early design stored the course's credits in
+\texttt{course\_completion}. This would create the FD
+$\texttt{course\_id} \to \texttt{credits}$, where
+$\{\texttt{course\_id}\}$ is not a superkey (the key is
+$\{\texttt{completion\_id}\}$). We removed \texttt{credits} from
+\texttt{course\_completion}; credits stay in \texttt{course} and are
+joined at query time.
+
+\begin{table}[t]
+\centering
+\caption{Normalization summary (all relations are in BCNF).}
+\label{tab:bcnf}
+\scriptsize
+\begin{tabular}{@{}lp{4cm}@{}}
+\toprule
+\textbf{Relation(s)} & \textbf{Note} \\
+\midrule
+user & 3 candidate keys; generated columns depend on a key \\
+course\_review, enrollment, completion & surrogate key + UNIQUE pair: 2 candidate keys \\
+course\_prerequisite, post\_hashtag & all-key relations, only trivial FDs \\
+bookmark, course\_follow & composite key $\to$ created\_at (full dependency) \\
+content\_like, report & BCNF; polymorphic target, integrity in API \\
+media & 2 candidate keys; kind derived, not stored \\
+department & college columns: documented denormalization \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Correcting a course's credits would require updating every
+completion --- the classic update anomaly. Credits stay in
+\texttt{course}, and progress is aggregated at query time
+(Section~\ref{sec:equiv}). The same reasoning keeps \texttt{progress\_percent}
+out of the schema entirely.
+
+\subsection{Derived Data: Four Temptations}
+
+\textbf{Course equivalence.}\quad Pairs of equivalent courses are
+fully determined by \texttt{course.name\_en} and
+\texttt{program.department\_id}. Storing them would duplicate that
+information; they are a VIEW (Section~\ref{sec:equiv}), which adds no stored
+attributes and so does not affect any normal form.
+
+\textbf{Search vectors.}\quad Full-text search is often implemented
+with a stored \texttt{tsvector} column. That column is a function of
+\texttt{title} and \texttt{body}, i.e.\ $\texttt{post\_id} \to
+\texttt{body} \to \texttt{search\_vector}$ in spirit, and must be
+maintained by a trigger. We instead built an \emph{expression index}
+over the same expression (Listing~\ref{lst:idx}): the planner uses it exactly
+like a column, but the relation stores only base attributes.
+
+\textbf{Media kind.}\quad Whether a medium is an image or a video
+follows from its MIME type ($\texttt{mime\_type} \to \texttt{kind}$).
+A stored \texttt{kind} column would make $\texttt{media\_id} \to
+\texttt{mime\_type} \to \texttt{kind}$ a transitive dependency on a
+non-key; we compute it in the query
+(\texttt{mime\_type LIKE 'video/\%'}).
+
+\textbf{Hashtags.}\quad \texttt{post\_hashtag} is the one place where
+we \emph{do} store derived data: a post's tags are a function of its
+text. Normal forms judge each relation in isolation, and both
+\texttt{hashtag} and \texttt{post\_hashtag} are in BCNF, but the pair
+is redundant with \texttt{post.body} across relations. We accept it
+because ``posts tagged \#x'' and ``trending tags'' would otherwise
+require scanning every post with a regular expression, and we
+neutralize the anomaly risk by rewriting a post's tag rows
+\emph{in the same transaction} that writes the post. Atomicity turns
+a potential inconsistency into an invariant.
+
+\subsection{Intentional Denormalization}\label{sec:denorm}
+
+\texttt{department} carries \texttt{college\_en} and
+\texttt{college\_zh}. Strictly, $\texttt{department\_id} \to
+\texttt{college} \to \texttt{college\_en}$ suggests a separate
+\texttt{college} relation. With three departments in two colleges and
+no college-level data, we kept the two columns and documented the
+choice; it is the only intentional denormalization in the schema.
+
+\subsection{Polymorphic Associations and Integrity}\label{sec:poly}
+
+\texttt{content\_like} and \texttt{report} use a
+(\texttt{target\_type}, \texttt{target\_id}) pair. Each relation is in
+BCNF --- in \texttt{content\_like} the only FD is
+$(\texttt{user\_id}, \texttt{target\_type}, \texttt{target\_id}) \to
+\texttt{created\_at}$ --- but the pair cannot carry a foreign key, so
+referential integrity becomes the application's duty (Section~\ref{sec:conceptual}). The
+normalized alternative is one relation per target type
+(\texttt{post\_like}, \texttt{comment\_like}); we judged a single
+table with one index simpler for a feature whose dangling references
+are harmless.
+
+%% ================================================================
+\section{Queries and Mechanisms}\label{sec:queries}
+%% ================================================================
+
+This section explains how the system answers its interesting
+questions. A recurring theme is that each problem has a natural
+\emph{set-oriented} formulation --- closure, difference, division,
+partition --- that maps directly onto SQL, so the database computes
+the answer in one statement instead of the application looping over
+rows.
+
+\subsection{Course Equivalence and the Best Status}\label{sec:equiv}
+
+Two listings are ``the same course'' when they belong to the same
+department and have the same English name. Listing~\ref{lst:equiv}
+defines this relation as a view.
+
+\begin{lstlisting}[caption={The equivalence relation as a self-join view.},label={lst:equiv}]
+CREATE VIEW course_equivalence AS
+SELECT c.course_id, e.course_id AS equivalent_course_id
+FROM course c
+JOIN program p  ON p.program_id = c.program_id
+JOIN program ep ON ep.department_id = p.department_id
+JOIN course e   ON e.program_id = ep.program_id
+              AND lower(e.name_en) = lower(c.name_en);
+\end{lstlisting}
+
+Because it is defined by equality of a key
+$k(c) = (\textit{dept}, \texttt{lower}(\textit{name}))$, the view is
+an \emph{equivalence relation}: it is reflexive (every course is
+paired with itself, so a single code path serves courses with and
+without twins), symmetric and transitive. It therefore partitions the
+catalog into classes; the current data contains 25 non-trivial pairs,
+e.g.\ \texttt{BM\_E111} $\equiv$ \texttt{BM\_E201} (``Statistics~II'').
+
+\textbf{Best status over a class.}\quad A student's status for course
+$c$ is the best status among their records for \emph{any} course in
+$c$'s class. Since the \texttt{completion\_status} enum is ordered
+$\texttt{completed} < \texttt{in\_progress} < \texttt{planned}$,
+``best'' is simply \texttt{MIN}. The progress query
+(Listing~\ref{lst:progress}) evaluates this per course with a
+\texttt{LATERAL} subquery --- a correlated join that is re-evaluated
+for each row of the left side --- and then aggregates per program with
+\texttt{FILTER} clauses, producing all counts and credit sums in one
+pass.
+
+\begin{lstlisting}[caption={Program progress: equivalence-aware status, aggregated in one query.},label={lst:progress}]
+SELECT e.enrollment_id, p.program_id,
+  COUNT(*) FILTER (WHERE s.status = 'completed') AS done,
+  COALESCE(SUM(c.credits)
+    FILTER (WHERE s.status = 'completed'), 0) AS earned
+FROM user_enrollment e
+JOIN program p ON p.program_id = e.program_id
+LEFT JOIN course c ON c.program_id = p.program_id
+LEFT JOIN LATERAL (
+    SELECT MIN(cc.status) AS status       -- best status
+    FROM course_equivalence eq
+    JOIN course_completion cc
+      ON cc.course_id = eq.equivalent_course_id
+     AND cc.user_id = e.user_id
+    WHERE eq.course_id = c.course_id) s ON true
+WHERE e.user_id = $1
+GROUP BY e.enrollment_id, p.program_id;
+\end{lstlisting}
+
+\subsection{The Prerequisite Graph}\label{sec:prereq}
+
+\texttt{course\_prerequisite} stores the edges of a directed graph
+$G = (V, E)$ in which $(c, p) \in E$ means ``$c$ requires~$p$''.
+Two questions are asked of it: \emph{what does a course require,
+directly or transitively?} and \emph{may this edge be added?}
+
+\textbf{Transitive closure.}\quad The set of all prerequisites of
+$c_0$ is the least fixpoint of
+\begin{align*}
+  P_0 &= \{\, p \mid (c_0, p) \in E \,\}, \\
+  P_{i+1} &= P_i \cup \{\, p \mid (c, p) \in E,\; c \in P_i \,\},
+\end{align*}
+which is exactly what a recursive CTE computes: the non-recursive
+term seeds $P_0$, and the recursive term joins the newest rows (the
+\emph{working table}) with $E$ until no new rows appear. PostgreSQL
+evaluates it semi-na\"ively --- each iteration joins only the rows
+produced by the previous one --- so the cost is linear in the number
+of edges reached. We carry a depth column and keep
+\texttt{MIN(depth)} per course, which yields shortest distances when
+a course is reachable along several paths. For \texttt{CSIE\_203}
+(Algorithms) the query returns Data Structures (depth~1),
+Programming~II (2) and Programming~I (3) in 0.35\,ms; its plan
+contains the characteristic \emph{Recursive Union} over a
+\emph{WorkTable Scan} (Section~\ref{sec:evaluation}).
+
+\textbf{Keeping the graph acyclic.}\quad A cycle would make a course
+impossible to take and the closure query meaningless. A CHECK
+constraint cannot see other rows, so a trigger enforces the invariant
+(Listing~\ref{lst:cycle}). The correctness argument is short. Suppose
+$G$ is acyclic and we add $(c, p)$. Any new cycle must use the new
+edge, so it has the form $c \to p \leadsto c$; hence a cycle appears
+\emph{iff} $c$ is reachable from $p$ in $G$. The trigger computes
+exactly the set of courses reachable from $p$ and rejects the
+insertion if it contains $c$ (which also covers the self-loop
+$c = p$). By induction over insertions, the invariant holds for every
+database state. UNION (set semantics) rather than UNION ALL makes the
+recursion terminate even if the invariant were ever violated by older
+data. Figure~\ref{fig:prereq} shows the rejected case; in our test
+run the database answered \emph{``prerequisite cycle: course 7 would
+require itself''} (SQLSTATE 23514).
+
+\begin{lstlisting}[caption={Cycle prevention: reachability before insertion.},label={lst:cycle}]
+CREATE FUNCTION prevent_prerequisite_cycle()
+RETURNS trigger AS $$
+BEGIN
+  IF EXISTS (
+    WITH RECURSIVE chain(course_id) AS (
+      SELECT NEW.prereq_course_id
+      UNION
+      SELECT cp.prereq_course_id
+      FROM course_prerequisite cp
+      JOIN chain ON cp.course_id = chain.course_id
+    ) SELECT 1 FROM chain WHERE course_id = NEW.course_id
+  ) THEN
+    RAISE EXCEPTION 'prerequisite cycle: course % would require itself',
+      NEW.course_id USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END; $$ LANGUAGE plpgsql;
+\end{lstlisting}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{prereq-chain}
+\caption{A prerequisite chain. Adding the dashed edge (Programming~I
+requires Algorithms) would close a cycle; the trigger detects that
+the new edge's head is reachable from its tail and aborts the
+insertion.}
+\label{fig:prereq}
+\end{figure}
+
+\textbf{What can I take next? (relational division).}\quad A course
+is \emph{eligible} when the student has not done it and \emph{all} of
+its prerequisites are done. ``For all'' is the signature of relational
+division. SQL has no division operator; the standard rewriting uses
+double negation, ``there is no prerequisite that is not done'':
+
+\begin{lstlisting}
+... AND NOT EXISTS (
+  SELECT 1 FROM course_prerequisite cp
+  WHERE cp.course_id = c.course_id
+    AND cp.prereq_course_id NOT IN (SELECT course_id FROM done))
+\end{lstlisting}
+
+\noindent where \texttt{done} is the set of courses completed
+directly or through an equivalent. Courses without prerequisites are
+eligible vacuously --- the empty \texttt{NOT EXISTS} is precisely the
+semantics of $\forall$ over an empty set.
+
+\subsection{The Graduation Audit: Difference and Partition}\label{sec:audit}
+
+The audit answers two questions per enrolled program.
+\emph{Which required courses are missing?} is a set difference,
+written with \texttt{EXCEPT}:
+\[
+  \textit{Missing} = \pi_{\textit{course}}(\sigma_{\textit{required}}(\textsc{Course})) - \textit{Done}.
+\]
+
+\emph{Which courses are shared between my programs?} matters because
+a course listed in two programs must count once in the student's
+total. Grouping by an equivalence class requires a canonical
+representative; the smallest \texttt{course\_id} in the class serves,
+and \texttt{HAVING COUNT(DISTINCT PROGRAM\_ID) > 1} keeps classes
+that occur in several programs:
+
+\begin{lstlisting}
+GROUP BY (SELECT MIN(equivalent_course_id)
+          FROM course_equivalence
+          WHERE eq.course_id = c.course_id)
+HAVING COUNT(DISTINCT c.program_id) > 1
+\end{lstlisting}
+
+Because the view is an equivalence relation, every member of a class
+maps to the same representative, so the grouping is exactly the
+partition of Section~\ref{sec:equiv}.
+
+\subsection{Search: One Predicate, Three Languages of Matching}\label{sec:search}
+
+Board search must handle three kinds of input: English with
+inflection (``studying'' should find ``study''), Chinese, which has
+no spaces between words (\begin{CJK}{UTF8}{bsmi}期中考\end{CJK},
+``midterm exam''), and typos (``algoritm''). No single technique
+covers all three, so a post matches when \emph{any} of three
+predicates holds:
+
+\begin{enumerate}
+\item \textbf{Full-text search.}\quad Title and body are parsed into
+  stemmed lexemes, the title weighted A and the body B, and matched
+  with \texttt{websearch\_to\_tsquery}, which also accepts quoted
+  phrases and \texttt{-}exclusions.
+\item \textbf{Substring search} (\texttt{ILIKE '\%q\%'}). The English
+  parser cannot segment Chinese, but a substring search needs no
+  segmentation.
+\item \textbf{Trigram word similarity} (\texttt{q <\% text}) for typos.
+\end{enumerate}
+
+\begin{lstlisting}[caption={The two GIN indexes behind search; both are on expressions, so \texttt{post} stores no derived column.},label={lst:idx}]
+CREATE INDEX idx_post_fts ON post USING GIN ((
+  setweight(to_tsvector('english', title), 'A') ||
+  setweight(to_tsvector('english', body), 'B')))
+  WHERE is_deleted = FALSE;
+CREATE INDEX idx_post_trgm ON post USING GIN
+  ((title || ' ' || body) gin_trgm_ops)
+  WHERE is_deleted = FALSE;
+\end{lstlisting}
+
+\textbf{Why trigrams work.}\quad \texttt{pg\_trgm} splits each word,
+padded with two leading spaces and one trailing space, into its
+three-character substrings. The similarity of two strings is the
+Jaccard index of their trigram sets, $|A \cap B|/|A \cup B|$.
+Table~\ref{tab:trigram} shows the values the database computed.
+``kumquat'' has 8 trigrams and the typo ``kumqat'' has 7; they share
+5 (\texttt{\_\_k}, \texttt{\_ku}, \texttt{kum}, \texttt{umq} and
+\texttt{at\_}, with \texttt{\_} marking a space), so the similarity
+is $5/(8+7-5) = 0.5$. For search we use \emph{word} similarity,
+which compares the query with the best-matching contiguous extent of
+the text; a match requires at least 0.6. A dropped letter in a short
+word can fall below that threshold, a limitation we document and test.
+
+\begin{table}[t]
+\centering
+\caption{Trigram similarities computed by PostgreSQL (threshold for
+\texttt{<\%} is 0.6).}
+\label{tab:trigram}
+\scriptsize
+\begin{tabular}{@{}llrl@{}}
+\toprule
+\textbf{Query} & \textbf{Text} & \textbf{word\_sim.} & \textbf{Match} \\
+\midrule
+algoritm & Algorithm Design \& Analysis & 0.778 & yes \\
+databse  & Database Systems             & 0.625 & yes \\
+kumquatt & kumquat                      & 0.778 & yes \\
+kumqat   & kumquat                      & 0.571 & no \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Why Chinese is fast too.}\quad Under a UTF-8 locale,
+\texttt{pg\_trgm} treats CJK characters as word characters, so
+\begin{CJK}{UTF8}{bsmi}期中考\end{CJK} yields trigrams such as
+\begin{CJK}{UTF8}{bsmi}「期中考」\end{CJK}, and the same trigram
+index accelerates \texttt{ILIKE} as well as \texttt{<\%}. The plan in
+Section~\ref{sec:evaluation} shows a \emph{BitmapOr} of three index scans --- one on
+the full-text index and two on the trigram index --- answering the
+whole disjunction without reading the table.
+
+\textbf{Ranking.}\quad Results are ordered by
+\begin{align*}
+  \mathit{rel} = {}& 2\,\text{ts\_rank}(v, q) + [\textit{title} \ni q]\\
+    &+ 0.3\,[\textit{body} \ni q] + \text{word\_sim}(q, \textit{title}),
+\end{align*}
+where $[\cdot]$ is 1 when the substring occurs. The full-text rank
+dominates for English; the substring terms let Chinese matches rank,
+with title hits above body hits; the similarity term orders typo
+matches by closeness.
+
+\subsection{Concurrency and Atomicity}\label{sec:concurrency}
+
+A web server handles requests concurrently, and PostgreSQL runs each
+in its own transaction under the \textsc{read committed} isolation
+level~\cite{bernstein1983} --- the default for PostgreSQL. Under
+\textsc{read committed}, each SQL statement sees only rows committed
+before that statement began, which prevents dirty reads but permits
+non-repeatable reads and phantoms within a transaction. Four places
+in our schema needed deliberate concurrency control beyond the
+default isolation guarantees.
+
+\subsubsection{One Track per Cohort, and Write Skew}\label{sec:skew}
+
+The rule ``a student follows at most one elective track per
+department, chosen among the tracks offered to their entry year''
+reads the student's \emph{other} enrollments, the program's
+department and the user's entry year --- three relations --- so it is a
+trigger. A na\"ive trigger (``count my other tracks; if zero,
+allow'') is subject to \emph{write skew}~\cite{berenson1995}: two
+concurrent transactions each read the same snapshot, each see zero
+tracks, each insert a \emph{different} row, and both commit, because
+they never write the same row. The invariant is violated although each
+transaction alone was correct.
+
+The fix is to \emph{materialize the conflict}~\cite{kleppmann2017}:
+before reading, the trigger locks a row that every competing
+transaction must also lock --- the student's own row:
+
+\begin{lstlisting}
+SELECT entry_year INTO entry FROM "user"
+WHERE user_id = NEW.user_id FOR UPDATE;
+\end{lstlisting}
+
+The second transaction now blocks until the first commits, then
+re-reads and sees the first track. We reproduced the race with two
+database sessions (Figure~\ref{fig:skew}): session~B waited exactly
+as long as session~A held its transaction open (503\,ms in our run)
+and was then rejected with \emph{``already following the Multimedia
+and Intelligent Computing track''}. The cohort check uses the
+\texttt{offered\_from}/\texttt{offered\_until} range on
+\texttt{program} against the generated \texttt{entry\_year}, so a 113
+student cannot choose the 114 track and vice versa.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{write-skew}
+\caption{Write skew prevented. Without the row lock both sessions
+would see zero tracks and both would commit, leaving the student on
+two tracks.}
+\label{fig:skew}
+\end{figure}
+
+\subsubsection{Idempotent Likes}
+
+Liking is a PUT: repeating it must not create a second like. A
+read-then-insert in the application would race; instead the composite
+primary key is the arbiter and the insert is unconditional:
+
+\begin{lstlisting}
+INSERT INTO content_like (user_id, target_type, target_id)
+VALUES ($1, $2, $3) ON CONFLICT DO NOTHING;
+\end{lstlisting}
+
+The affected-row count (1 or 0) tells the API whether to answer
+\texttt{201 Created} or \texttt{200 OK}. Bookmarks, course follows
+and hashtag creation use the same pattern.
+
+\subsubsection{Moderation Decisions}\label{sec:moderation}
+
+When a moderator removes reported content, every pending report on it
+is closed and the content is hidden in one transaction. The closing
+statement is conditional, \texttt{UPDATE report \ldots\ WHERE \ldots\
+AND status = 'pending'}. If two moderators act at once, the second
+\texttt{UPDATE} blocks on the row locks taken by the first; after the
+first commits, PostgreSQL re-evaluates the \texttt{WHERE} clause
+against the new row versions, finds nothing pending, and updates zero
+rows --- which the API reports as \texttt{404}. No decision is applied
+twice.
+
+\subsubsection{All-or-Nothing Writes}\label{sec:allornothing}
+
+Publishing a post writes the post, its hashtag rows and its media
+attachments. Media are attached with one set-oriented statement that
+also enforces ownership, single use and order:
+
+\begin{lstlisting}
+UPDATE media m SET post_id = $1, position = t.ord - 1
+FROM unnest($2::int[]) WITH ORDINALITY AS t(id, ord)
+WHERE m.media_id = t.id AND m.uploader_id = $3
+  AND m.post_id IS NULL AND m.comment_id IS NULL;
+\end{lstlisting}
+
+\texttt{WITH ORDINALITY} numbers the array elements, preserving the
+user's chosen order. If the number of updated rows differs from the
+number of IDs --- someone else's upload, an already used one, a
+duplicate --- the whole transaction is rolled back, so a failed
+request leaves no partial post behind; the uploads remain available
+for the next attempt.
+
+\subsubsection{Mapping to ACID Properties}
+
+The four mechanisms above realize the ACID properties of the
+transaction model~\cite{elmasri2016}:
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{Atomicity:} PostgreSQL's transaction boundaries
+  guarantee all-or-nothing semantics --- the post write
+  (Section~\ref{sec:allornothing}) and the conditional moderation update
+  (Section~\ref{sec:moderation}) either fully commit or fully roll back.
+\item \textbf{Consistency:} The 21 CHECK constraints, 31 foreign
+  keys, 9 UNIQUE constraints and 2 triggers (Table~\ref{tab:mechanisms})
+  reject any state that violates our business rules; a committed
+  transaction always leaves the database in a valid state.
+\item \textbf{Isolation:} \textsc{Read Committed} isolation suffices
+  for most operations. Where it does not --- the one-track-per-cohort
+  invariant (Section~\ref{sec:skew}) --- we materialize the conflict with an
+  explicit row lock (\texttt{SELECT \ldots\ FOR UPDATE}), effectively
+  serializing the conflicting transactions on the locked row.
+\item \textbf{Durability:} PostgreSQL's write-ahead log (WAL)
+  ensures that once a transaction commits, its effects survive any
+  subsequent crash or power failure.
+\end{itemize}
+
+%% ================================================================
+\section{Application Design}\label{sec:application}
+%% ================================================================
+
+Figure~\ref{fig:arch} shows the three tiers. The client is a React
+single-page application; the server is a Go program built on the
+\texttt{chi} router and the \texttt{pgx} PostgreSQL driver;
+PostgreSQL~16 stores all structured data, and uploaded files live in
+an object store behind a three-method interface (\texttt{Save},
+\texttt{Open}, \texttt{Delete}) whose current implementation is a
+directory, so a cloud store such as Amazon S3 can replace it without
+touching any handler.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{architecture}
+\caption{Architecture. All business rules live in PostgreSQL or in
+the handlers; the client is presentation only.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{REST Interface}
+
+The API exposes 61 routes under \texttt{/api/v1}, organized by
+resource (\texttt{/courses}, \texttt{/posts}, \texttt{/enrollments},
+\texttt{/likes/\{type\}/\{id\}}, \ldots). Conventions are uniform:
+errors are \texttt{\{"error": "message"\}} with a meaningful status
+(400~validation, 401~not logged in, 403~not a moderator, 404~missing
+or not yours, 409~conflict, 413~too large, 415~wrong file type,
+429~rate-limited); idempotent operations (save, follow, like) use
+PUT. Database errors are translated by SQLSTATE: 23505 (unique
+violation) becomes 409, 23503 (foreign-key violation) becomes 400 or
+404, and 23514 raised by our triggers carries the trigger's own
+human-readable message to the user. Error detection is therefore
+layered: the browser validates for convenience, the handler validates
+for clear messages, and the schema validates for correctness.
+
+\subsection{Security}
+
+\begin{itemize}[leftmargin=*]
+\item Passwords are hashed with bcrypt~\cite{provos1999} at cost~12
+  (about 250\,ms per hash on our machine, visible in the test logs),
+  slowing offline guessing; passwords longer than bcrypt's 72-byte
+  limit are rejected rather than silently truncated.
+\item Sessions are HS256-signed JWTs~\cite{jones2015} in an
+  \texttt{HttpOnly}, \texttt{SameSite=Lax} cookie: JavaScript cannot
+  read the token (XSS cannot steal it), and cross-site form posts do
+  not carry it (CSRF). The verifier pins the algorithm, defeating
+  \texttt{alg:\ none} substitution.
+\item SQL injection is impossible by construction: every value is a
+  bound parameter; identifiers are never built from input.
+\item Brute force: login and registration are rate-limited per client
+  IP with a token bucket (5 requests/s, burst 10).
+\item Moderator rights are read from the database on every request
+  rather than embedded in the token, so revoking them takes effect
+  immediately.
+\item Least privilege: the API container runs as an unprivileged
+  user; the database port is not published outside the Docker network.
+\item User content: Markdown is rendered to React elements with raw
+  HTML disabled, so a post cannot inject script. Uploaded files are
+  typed by \emph{content sniffing}, never by name, and served with
+  \texttt{X-Content-Type-Options:\ nosniff} and a sandboxing
+  Content-Security-Policy; an SVG or a renamed executable is rejected
+  with 415.
+\end{itemize}
+
+\subsection{Client}
+
+The client is organized by page (catalog, course detail, progress,
+board, post, saved, moderation, profile). All strings come from
+translation files (266 keys in each language; a test asserts both
+languages define exactly the same keys), and catalog entities carry
+both \texttt{name\_en} and \texttt{name\_zh}, so switching language
+never refetches data. Toggles such as like, save and follow update
+the screen \emph{optimistically} and roll back if the request fails,
+reconciling with the count returned by the server. Pages are loaded
+on demand, which halves the initial download to 276\,kB (92\,kB
+compressed).
+
+\subsection{Media Pipeline}
+
+An upload streams to a temporary file and is renamed into place only
+when complete, so a half-written file is never visible. The server
+reads the first 512 bytes to detect the type, applies the per-type
+limit (10\,MB images, 50\,MB videos), stores the file under a random
+128-bit name and records a \texttt{media} row. Files are served with
+HTTP range support, so a phone can seek within a video without
+downloading it. A pending upload is visible only to its uploader;
+media of a deleted post stop being served, because visibility is
+decided by a join with the owning post or comment on every request.
+
+%% ================================================================
+\section{Testing}\label{sec:testing}
+%% ================================================================
+
+\subsection{Strategy}
+
+Database rules can only be tested against a database. The backend's
+integration tests therefore start a real PostgreSQL~16 server (an
+embedded, throw-away instance), load the \emph{same}
+\texttt{schema.sql}, \texttt{seed.sql} and
+\texttt{prerequisites.sql} files that the Docker deployment loads, and
+drive the real HTTP router with a cookie-keeping client, exactly as a
+browser would. No part of the database is mocked. Four kinds of test
+complement each other:
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{Integration tests (Go):} one or more per feature,
+  organized as table-driven sub-tests; they assert status codes,
+  response bodies and, where useful, database state directly (e.g.\
+  that \texttt{resolved\_by} was recorded).
+\item \textbf{Unit tests (Go):} pure functions such as the
+  student-email pattern, the year-of-study calculation, hashtag
+  extraction, and the storage layer's path-traversal defenses.
+\item \textbf{Constraint tests:} insertions that \emph{must} fail,
+  checked by SQLSTATE --- a cycle in the prerequisite graph, a
+  duplicate enrollment, an out-of-range rating.
+\item \textbf{Client tests (Vitest, Testing Library):} components
+  in a simulated browser, with the API mocked --- optimistic updates
+  and rollback, cohort-specific track lists, upload validation,
+  hashtag rendering, translation-key parity.
+\end{itemize}
+
+\textbf{Performance regression.}\quad One test inserts 20{,}000 posts
+inside a transaction that is rolled back, refreshes statistics, and
+asserts with \texttt{EXPLAIN} that the search query uses the GIN
+indexes. A schema change that silently broke the index expression
+would fail the build.
+
+\textbf{Testing the tests.}\quad For critical rules we checked that
+the tests can fail: we temporarily disabled content removal in the
+moderation handler, and separately made all media visible to everyone.
+The suite reported 2 and 3 failures respectively, naming the exact
+violated behaviors, and passed again once the code was restored.
+
+\subsection{Results}
+
+Table~\ref{tab:suite} summarizes the suite; Table~\ref{tab:cases}
+lists representative cases, including every requirement of the
+project guide (registration, login, error detection, and the five
+data operations). All tests pass.
+
+\begin{table}[t]
+\centering
+\caption{Test suite summary (final run, all passing).}
+\label{tab:suite}
+\scriptsize
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & \textbf{Backend (Go)} & \textbf{Client (JS)} \\
+\midrule
+Test files                     & 16  & 17  \\
+Top-level tests                & 37  & --- \\
+Passing cases (incl.\ sub-tests) & 123 & 92  \\
+Lines of test code             & 2{,}439 & 1{,}179 \\
+Lines of application code      & 5{,}580 & 4{,}319 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[t]
+\centering
+\caption{Representative test cases. ``DB'' marks cases decided by a
+database constraint or trigger.}
+\label{tab:cases}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}cllll@{}}
+\toprule
+\textbf{ID} & \textbf{Area} & \textbf{Input / action} & \textbf{Expected} & \textbf{Result} \\
+\midrule
+T1  & Registration   & Valid student email \texttt{411221042@gms.ndhu.edu.tw}             & 201; dept.\ CSIE, bachelor, entry 112 & Pass \\
+T2  & Registration   & Staff-style \texttt{chen.wei@gms.ndhu.edu.tw}; 8- or 10-char IDs; degree digit 5 & 400 (DB: CHECK) & Pass \\
+T3  & Registration   & Same email or username twice                                       & 409 (DB: UNIQUE) & Pass \\
+T4  & Login          & Wrong password / no cookie on a protected route                     & 401 / 401 & Pass \\
+T5  & Login          & Correct password, then \texttt{/auth/me}, then logout               & 200, user returned, then 401 & Pass \\
+T6  & Catalog        & List CSIE programs; all courses; search \begin{CJK}{UTF8}{bsmi}資料結構\end{CJK} & 6 programs; 207 courses; match found & Pass \\
+T7  & Progress       & Enroll twice in the same program                                   & 409 (DB: UNIQUE) & Pass \\
+T8  & Progress       & Complete \texttt{BM\_E111}, follow the Supply Chain track           & \texttt{BM\_E201} counts as completed & Pass \\
+T9  & Tracks         & 113 student: MIC, then NS; then the 114 track                      & 201; 409 ``already following''; 409 ``not offered'' & Pass (DB) \\
+T10 & Tracks         & 115 student follows core programs only                             & 3 required programs, no track; repeatable & Pass \\
+T11 & Prerequisites  & Insert an edge closing a cycle                                     & 23514 rejected & Pass (DB) \\
+T12 & Planner        & Complete Programming I; plan Algorithms early                       & Programming~II newly unlocked; Algorithms flagged as blocked & Pass \\
+T13 & Audit          & Two programs sharing a course                                      & shared course counted once in the total & Pass \\
+T14 & Reviews        & Second review of the same course; rating 6                         & 409; 400 & Pass \\
+T15 & Reviews        & Set grade, update without it, clear it with ``''                   & kept, then removed & Pass (DB) \\
+T16 & Board          & Anonymous post viewed by others / by a moderator                   & author hidden / author shown & Pass \\
+T17 & Board          & Reply whose parent is on another post                              & 400 & Pass \\
+T18 & Board          & Soft-delete a comment that has replies                             & placeholder kept, thread intact & Pass \\
+T19 & Likes          & Like twice, unlike twice                                           & 201, 200; 200, 404 & Pass (DB) \\
+T20 & Reposts        & Repost twice; repost a repost; repost after undo                   & 409; points at original; 201 & Pass (DB) \\
+T21 & Hashtags       & \texttt{\#\begin{CJK}{UTF8}{bsmi}期中考\end{CJK}} and \texttt{\#EXAM}; edit the post & tags extracted, case-folded, re-tagged & Pass \\
+T22 & Search         & ``algoritm'', ``kumquatt'' (typos); EXPLAIN at 20k rows           & matches; GIN index used & Pass \\
+T23 & Media          & Script renamed \texttt{.png}; SVG; 11\,MB image                    & 415; 415; 413 & Pass \\
+T24 & Media          & Attach someone else's upload; range request                        & 400; 206 with exact bytes & Pass \\
+T25 & Moderation     & Student opens queue; moderator removes post twice                  & 403; 200 then 404 & Pass \\
+T26 & Moderation     & Report resolved without a resolution time                          & 23514 rejected & Pass (DB) \\
+T27 & Categories     & ``basketball'' after ``Basketball''; 4th in a day                  & 409; 429 & Pass \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+%% ================================================================
+\section{Deployment}\label{sec:deployment}
+%% ================================================================
+
+The project guide allows a local virtual environment when no network
+server is available; we use Docker Compose, which also makes the
+deployment reproducible on any machine, including a Raspberry Pi
+(ARM64). One command, \texttt{docker compose up --build}, starts three
+containers:
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{db}: the official \texttt{postgres:16} image. On first
+  start on an empty volume, its
+  \texttt{docker-entrypoint-initdb.d} hook runs
+  \texttt{01-schema.sql}, \texttt{02-seed.sql} and
+  \texttt{03-prerequisites.sql} in order, so the database comes up
+  created, constrained and loaded. We chose the Debian-based image
+  over Alpine because trigram search relies on the C library's locale
+  data to treat Chinese characters as word characters. The database
+  port is not published.
+\item \textbf{backend}: a two-stage build compiles a static Go binary,
+  then copies it into a minimal image that runs as an unprivileged
+  user. It waits for the database health check and exposes its own
+  (\texttt{/health}).
+\item \textbf{frontend}: nginx serves the compiled client and proxies
+  \texttt{/api/} to the backend, so the browser talks to a single
+  origin and the session cookie needs no cross-site exceptions;
+  request bodies up to 55\,MB are accepted for video uploads.
+\end{itemize}
+
+Two named volumes persist state across rebuilds: \texttt{pgdata} for
+the database and \texttt{uploads} for photos and videos. Secrets
+(database password, JWT key) come from an optional \texttt{.env} file;
+in production mode the backend refuses to start with the default JWT
+key. For development without Docker, a script creates and seeds the
+database on a local PostgreSQL, and the Vite development server
+proxies \texttt{/api} to the Go process, reproducing the single-origin
+setup.
+
+\textbf{Verification.}\quad We ran the stack on an Apple Silicon
+(ARM64) laptop with Docker~29 in a Colima virtual machine. A clean
+\texttt{docker compose up --build} built both images (backend 39\,MB,
+frontend 103\,MB), ran the three initialization scripts without errors,
+and brought all services up healthy. Through nginx on port~5173 we
+then registered a student, followed core programs, published a post
+with a photo and a Chinese hashtag, found it by searching for
+\begin{CJK}{UTF8}{bsmi}期中\end{CJK} (confirming trigram search on the
+Debian image), downloaded the photo from the \texttt{uploads} volume,
+and confirmed that a 46\,MB image passes nginx but is rejected by the
+API's 10\,MB limit. After \texttt{docker compose down} and \texttt{up},
+the post and its photo were still there, so both volumes persist state
+as intended.
+
+\textbf{Schema evolution.}\quad Because the schema is loaded by the
+initialization hook, it is applied only to an empty volume; after a
+schema change, \texttt{docker compose down -v} recreates the database
+from scratch. This is appropriate for a term project; a production
+system would use versioned migrations (Section~\ref{sec:discussion}).
+
+%% ================================================================
+\section{Evaluation}\label{sec:evaluation}
+%% ================================================================
+
+\subsection{Setup}
+
+We loaded 100{,}000 synthetic posts (titles and bodies mixing English
+and Chinese phrases, a unique number and a random hexadecimal string
+per post) into a PostgreSQL~16 instance on an Apple laptop, then ran
+\texttt{VACUUM ANALYZE}. The table occupies 42\,MB, the full-text
+index 22\,MB and the trigram index 78\,MB. For each query we executed
+the API's exact search predicate (Section~\ref{sec:search}) with \texttt{EXPLAIN
+(ANALYZE, BUFFERS)} five times and report the median execution time,
+once with the indexes and once with index and bitmap scans disabled,
+which forces a (parallel) sequential scan.
+
+\subsection{Results}
+
+Table~\ref{tab:perf} and Figure~\ref{fig:perf} show the results.
+With the indexes, every query ran as a \emph{Bitmap Heap Scan} over a
+\emph{BitmapOr} of three \emph{Bitmap Index Scans}
+(\texttt{idx\_post\_fts} once and \texttt{idx\_post\_trgm} twice): the
+planner turned our three-way OR into a union of index lookups.
+
+\begin{table}[t]
+\centering
+\caption{Search latency on 100{,}000 posts (median of 5 runs, ms).}
+\label{tab:perf}
+\scriptsize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Query} & \textbf{Rows} & \textbf{Indexed} & \textbf{Seq.\ scan} & \textbf{Speed-up} \\
+\midrule
+\texttt{fe7ecc4de28b} (unique) & 1 & 5.8 & 700.1 & 121$\times$ \\
+\texttt{77777} (rare number) & 138 & 22.3 & 678.2 & 30$\times$ \\
+\texttt{curfew} (10\% of rows) & 10{,}000 & 190.0 & 640.9 & 3.4$\times$ \\
+\texttt{algorithms} (10\%) & 10{,}000 & 182.0 & 659.2 & 3.6$\times$ \\
+\begin{CJK}{UTF8}{bsmi}期中考\end{CJK} (10\%) & 10{,}000 & 177.1 & 646.1 & 3.6$\times$ \\
+\texttt{algoritms} (typo, 10\%) & 10{,}000 & 371.9 & 692.1 & 1.9$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{search-latency}
+\caption{Median latency (ms) with and without the search indexes,
+100{,}000 posts.}
+\label{fig:perf}
+\end{figure}
+
+\subsection{Interpretation}
+
+The benefit of an index is governed by \emph{selectivity}. For
+selective queries --- the common case on a real board, where a search
+term appears in few posts --- the indexed plan touches only the
+matching rows: 121$\times$ faster for a unique term and 30$\times$
+for a rare one, whereas the sequential scan's cost (about
+0.65--0.70\,s) is constant because it must evaluate the predicate,
+including the expensive \texttt{to\_tsvector} parse, on every row.
+When a term matches 10\% of the table, the bitmap heap scan must
+still visit a tenth of the pages and recheck them, and the gap
+narrows to about 3.5$\times$. Typo queries benefit least
+(1.9$\times$): a misspelled word shares fewer trigrams with the text,
+so the trigram index returns more candidates that the recheck
+discards. These are the trade-offs predicted by textbook cost models,
+observed on our own data.
+
+In production the board query also has \texttt{LIMIT 21} and an
+\texttt{ORDER BY}, and our synthetic data is deliberately repetitive
+(each phrase occurs in 10\% of posts); real text is far more diverse,
+so the selective rows of Table~\ref{tab:perf} are the representative
+ones.
+
+\subsection{Other Measurements}
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{Recursive closure.}\quad The prerequisite chain of
+  \texttt{CSIE\_203} (three levels) is computed in 0.35\,ms; the plan
+  is a \emph{Recursive Union} whose recursive branch joins the
+  \emph{WorkTable Scan} with the edge table three times (once per
+  level), as the fixpoint semantics of Section~\ref{sec:prereq} predicts.
+\item \textbf{Lock wait.}\quad In the write-skew experiment the
+  second session waited 503\,ms --- the time the first transaction
+  stayed open --- showing that the row lock, not a timeout or retry,
+  resolved the race.
+\item \textbf{Password hashing.}\quad A registration takes about
+  250\,ms, almost all of it bcrypt at cost~12; this cost applies only
+  to registration and login, and is the intended defense against
+  offline guessing.
+\end{itemize}
+
+%% ================================================================
+\section{Discussion and Limitations}\label{sec:discussion}
+%% ================================================================
+
+\textbf{What the database bought us.}\quad Moving rules into the
+schema had a measurable effect on the code: handlers mostly translate
+SQLSTATEs into messages instead of re-implementing checks, and
+several bugs could not exist by construction (a student on two tracks,
+a cyclic prerequisite, a double like, an entry year that contradicts
+the email). It also made testing sharper: a rule enforced in one place
+is tested in one place.
+
+\textbf{Data provenance.}\quad The curricula come from official
+department pages. Prerequisites are \emph{curated} from course
+sequences (``I'' before ``II'', Programming before Data Structures
+before Algorithms) because the official catalog does not publish a
+prerequisite table; the interface labels them as such. Official
+112--115 CSIE curriculum pages confirm the one-track rule and the
+tracks offered per cohort; for Finance and Business Management we
+found no current official statement and applied the same one-track
+rule, supported by older department documents. These are data, not
+code: changing them is an \texttt{UPDATE} to
+\texttt{offered\_from}/\texttt{offered\_until}.
+
+\textbf{Known limitations.}
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{Concurrent prerequisite edits.}\quad The cycle trigger
+  does not lock; two \emph{concurrent} insertions $(a, b)$ and
+  $(b, a)$ could each pass. Prerequisites are curated administrative
+  data edited by one person, so we accepted this; the fix is
+  \texttt{SERIALIZABLE} isolation or a lock on the table, mirroring
+  Section~\ref{sec:skew}.
+\item \textbf{Polymorphic references} rely on the API for existence
+  checks (Section~\ref{sec:normalization}).
+\item \textbf{Trigram threshold.}\quad A dropped letter in a short
+  word can fall below 0.6 similarity (``kumqat'', Table~\ref{tab:trigram});
+  lowering the threshold trades recall for noise.
+\item \textbf{Media.}\quad Photos keep their EXIF metadata (which may
+  include location); iPhone \texttt{.mov} videos are not accepted;
+  unposted uploads are capped (20 per student) but not yet
+  garbage-collected.
+\item \textbf{Schema evolution} uses re-initialization rather than
+  versioned migrations.
+\end{itemize}
+
+\textbf{Future work.}\quad Versioned migrations; EXIF stripping and a
+background job removing abandoned uploads; moving media to S3 through
+the existing storage interface; notifications via PostgreSQL
+\texttt{LISTEN}/\texttt{NOTIFY}; and importing official prerequisite
+data if the university publishes it.
+
+%% ================================================================
+\section{Conclusion}\label{sec:conclusion}
+%% ================================================================
+
+NDHU Student Hub shows that the ideas of a database course are not
+only exam material but the most effective tools for building a correct
+application. Normalization told us what \emph{not} to store:
+equivalences, progress, search vectors and media kinds are derived,
+never duplicated. Constraints and generated columns turned
+requirements --- ``students only'', ``one review per course'', ``one
+live repost'' --- into facts the database guarantees. Recursive
+queries computed prerequisite closures and kept the graph acyclic; set
+difference, division and partitioning answered the audit and planner
+questions in single statements; and an understanding of isolation
+levels revealed a write-skew race that ordinary testing would likely
+never have exposed, which a single row lock resolved.
+
+The result is a working, bilingual, containerized platform with 18
+BCNF relations, 61 API routes and 215 passing tests, which covers
+every stage of the database application design cycle the course asks
+for. Its most satisfying property is perhaps its smallest: somewhere
+in its catalog, \begin{CJK}{UTF8}{bsmi}資料庫系統\end{CJK} sits in
+the row for CSIE30600, one class in an equivalence relation that the
+course itself taught us to define.
+
+%% ================================================================
+\section*{Acknowledgments}
+%% ================================================================
+
+The author thanks the course instructor and teaching assistants of
+CSIE30600 Database Systems at National Dong Hwa University. Curriculum
+data are from NDHU's official department websites and the Office of
+Academic Affairs.
+
+%% ================================================================
+\balance
+\begin{thebibliography}{17}
+
+\bibitem{codd1970}
+E.\,F.~Codd, ``A relational model of data for large shared data
+banks,'' \emph{Communications of the ACM}, vol.~13, no.~6,
+pp.~377--387, 1970.
+
+\bibitem{codd1974}
+E.\,F.~Codd, ``Recent investigations in relational data base
+systems,'' in \emph{Proc.\ IFIP Congress}, Stockholm, 1974,
+pp.~1017--1021.
+
+\bibitem{kent1983}
+W.~Kent, ``A simple guide to five normal forms in relational database
+theory,'' \emph{Communications of the ACM}, vol.~26, no.~2,
+pp.~120--125, 1983.
+
+\bibitem{elmasri2016}
+R.~Elmasri and S.\,B.~Navathe, \emph{Fundamentals of Database
+Systems}, 7th~ed.\ Pearson, 2016.
+
+\bibitem{chen1976}
+P.\,P.-S.~Chen, ``The entity-relationship model --- toward a unified
+view of data,'' \emph{ACM Transactions on Database Systems}, vol.~1,
+no.~1, pp.~9--36, 1976.
+
+\bibitem{stonebraker1986}
+M.~Stonebraker and L.\,A.~Rowe, ``The design of POSTGRES,'' in
+\emph{Proc.\ ACM SIGMOD Int.\ Conf.\ on Management of Data}, 1986,
+pp.~340--355.
+
+\bibitem{bernstein1983}
+P.\,A.~Bernstein and N.~Goodman, ``Multiversion concurrency control
+--- theory and algorithms,'' \emph{ACM Transactions on Database
+Systems}, vol.~8, no.~4, pp.~465--483, 1983.
+
+\bibitem{berenson1995}
+H.~Berenson, P.~Bernstein, J.~Gray, J.~Melton, E.~O'Neil, and
+P.~O'Neil, ``A critique of ANSI SQL isolation levels,'' in
+\emph{Proc.\ ACM SIGMOD Int.\ Conf.\ on Management of Data}, 1995,
+pp.~1--10.
+
+\bibitem{bayer1972}
+R.~Bayer and E.~McCreight, ``Organization and maintenance of large
+ordered indexes,'' \emph{Acta Informatica}, vol.~1, no.~3,
+pp.~173--189, 1972.
+
+\bibitem{sql1999}
+ISO/IEC 9075:1999, \emph{Information technology --- Database
+languages --- SQL} (SQL:1999).
+
+\bibitem{pg16doc}
+The PostgreSQL Global Development Group, \emph{PostgreSQL 16
+Documentation}: ``Full Text Search,'' ``GIN Indexes,'' ``pg\_trgm,''
+and ``WITH Queries.'' [Online]. Available:
+\url{https://www.postgresql.org/docs/16/}
+
+\bibitem{angell1983}
+R.\,C.~Angell, G.\,E.~Freund, and P.~Willett, ``Automatic spelling
+correction using a trigram similarity measure,''
+\emph{Information Processing \& Management}, vol.~19, no.~4,
+pp.~255--261, 1983.
+
+\bibitem{karwin2010}
+B.~Karwin, \emph{SQL Antipatterns: Avoiding the Pitfalls of Database
+Programming}. Pragmatic Bookshelf, 2010.
+
+\bibitem{kleppmann2017}
+M.~Kleppmann, \emph{Designing Data-Intensive Applications}.
+O'Reilly Media, 2017.
+
+\bibitem{fielding2000}
+R.\,T.~Fielding, ``Architectural styles and the design of
+network-based software architectures,'' Ph.D.\ dissertation,
+University of California, Irvine, 2000.
+
+\bibitem{provos1999}
+N.~Provos and D.~Mazi\`eres, ``A future-adaptable password scheme,''
+in \emph{Proc.\ USENIX Annual Technical Conference, FREENIX Track},
+1999, pp.~81--91.
+
+\bibitem{jones2015}
+M.~Jones, J.~Bradley, and N.~Sakimura, ``JSON Web Token (JWT),'' RFC
+7519, IETF, 2015.
+
+\end{thebibliography}
 
 \end{document}
