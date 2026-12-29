@@ -274,5 +274,17 @@
     "other": "加入其他學程（例如輔系或副修）",
     "notOffered": "你的入學年度不適用",
     "noDepartment": "請在個人檔案設定系所，以追蹤本系核心學程。"
+  },
+  "categories": {
+    "new": "新增分類",
+    "nameEn": "名稱（English）",
+    "nameZh": "名稱（中文）",
+    "description": "簡短說明（選填）",
+    "hint": "填一個名稱即可，兩種語言都會使用。每天最多新增 3 個分類。",
+    "create": "建立",
+    "moveTo": "將貼文移至",
+    "noMove": "—（僅限沒有貼文時）",
+    "delete": "刪除分類",
+    "confirmDelete": "確定要刪除分類「{{name}}」嗎？"
   }
 }
