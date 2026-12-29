@@ -78,6 +78,7 @@ export const api = {
   createCategory: (data) => post('/categories', data),
   deleteCategory: (id, moveTo) => del(`/categories/${id}${qs({ move_to: moveTo })}`),
   posts: (filters) => get('/posts', filters),
+  trendingTags: (limit) => get('/hashtags/trending', { limit }),
   post: (id) => get(`/posts/${id}`),
   createPost: (data) => post('/posts', data),
   updatePost: (id, data) => put(`/posts/${id}`, data),

@@ -11,6 +11,7 @@ import { markdownExcerpt } from '../utils/markdown'
 import Highlight from '../components/Highlight'
 import { BookmarkButton } from '../components/ToggleButtons'
 import { DeleteCategory, NewCategoryForm } from '../components/CategoryTools'
+import { tagUrl } from '../utils/hashtags'
 
 export default function BoardPage() {
   const { t } = useTranslation()
@@ -19,8 +20,10 @@ export default function BoardPage() {
   const category = params.get('category_id') || ''
   const sortParam = params.get('sort') || ''
   const q = params.get('q') || ''
+  const tag = params.get('tag') || ''
 
   const categories = useAsync(() => api.categories(), [])
+  const trending = useAsync(() => api.trendingTags(), [])
   const [search, setSearch] = useState(q)
   const [page, setPage] = useState(1)
   const [posts, setPosts] = useState([])
@@ -33,7 +36,7 @@ export default function BoardPage() {
 
   // Only an explicitly chosen sort is kept in the URL
   const update = (patch) => {
-    const next = { category_id: category, sort: sortParam, q, ...patch }
+    const next = { category_id: category, tag, sort: sortParam, q, ...patch }
     setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v)), { replace: true })
   }
 
@@ -45,11 +48,11 @@ export default function BoardPage() {
   }, [search])
 
   // Filters changed → back to page 1
-  useEffect(() => setPage(1), [category, sort, q])
+  useEffect(() => setPage(1), [category, tag, sort, q])
 
   const result = useAsync(
-    () => api.posts({ category_id: category, sort, q, page }),
-    [category, sort, q, page],
+    () => api.posts({ category_id: category, tag, sort, q, page }),
+    [category, tag, sort, q, page],
   )
 
   // Accumulate pages for "load more"
@@ -86,6 +89,21 @@ export default function BoardPage() {
               <NewCategoryForm onCreated={(c) => { categories.reload(); update({ category_id: String(c.category_id) }) }} />
             )}
           </nav>
+          {trending.data?.length > 0 && (
+            <div className="card mt-4 p-3">
+              <h2 className="mb-2 text-sm font-semibold text-slate-700">{t('hashtags.trending')}</h2>
+              <ul className="flex flex-wrap gap-1.5">
+                {trending.data.map((h) => (
+                  <li key={h.name}>
+                    <button className={`chip ${tag === h.name ? 'bg-brand-700 text-white' : 'bg-brand-50 text-accent'}`}
+                      onClick={() => update({ tag: tag === h.name ? '' : h.name })}>
+                      #{h.name} <span className="opacity-70">{h.post_count}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </aside>
 
         <section>
@@ -102,6 +120,12 @@ export default function BoardPage() {
             </div>
           </div>
 
+          {tag && (
+            <p className="mb-4 flex items-center gap-2 text-sm text-slate-600">
+              {t('hashtags.showing')} <span className="chip bg-brand-50 font-medium text-accent">#{tag}</span>
+              <button className="btn-ghost px-2 py-1 text-xs" onClick={() => update({ tag: '' })}>✕ {t('hashtags.clear')}</button>
+            </p>
+          )}
           {user?.is_moderator && categoryById[category] && (
             <DeleteCategory key={category} category={categoryById[category]} categories={categories.data}
               onDeleted={() => { categories.reload(); update({ category_id: '' }) }} />
@@ -162,6 +186,13 @@ function PostCard({ post, category, query }) {
             <Highlight text={markdownExcerpt(post.body)} query={query} />
           </p>
         </Link>
+        {post.hashtags?.length > 0 && (
+          <p className="mt-1 flex flex-wrap gap-x-2 text-xs">
+            {post.hashtags.slice(0, 6).map((h) => (
+              <Link key={h} to={tagUrl(h)} className="text-accent hover:underline">#{h}</Link>
+            ))}
+          </p>
+        )}
         <div className="mt-2 flex items-center gap-3 text-xs text-slate-500">
           <LikeButton small targetType="post" targetId={post.post_id} liked={post.liked} count={post.like_count} />
           <span>💬 {t('board.comments', { count: post.comment_count })}</span>
