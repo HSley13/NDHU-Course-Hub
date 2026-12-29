@@ -6,6 +6,7 @@ import { useAsync } from '../utils/useAsync'
 import { useAuth } from '../utils/AuthContext'
 import { ErrorBox, Loading, TimeAgo } from '../components/ui'
 import LikeButton from '../components/LikeButton'
+import { EmbeddedPost, RepostButton } from '../components/Repost'
 import ReportButton from '../components/ReportButton'
 import Markdown from '../components/Markdown'
 import { BookmarkButton } from '../components/ToggleButtons'
@@ -57,11 +58,13 @@ export default function PostPage() {
             <EditPostForm post={p} onDone={() => { setEditing(false); post.reload() }} onCancel={() => setEditing(false)} />
           ) : (
             <>
-              <h1 className="mt-2 text-xl font-semibold text-slate-900">{p.title}</h1>
-              <Markdown className="mt-3">{p.body}</Markdown>
+              {p.title && <h1 className="mt-2 text-xl font-semibold text-slate-900">{p.title}</h1>}
+              {p.body && <Markdown className="mt-3">{p.body}</Markdown>}
+              {p.repost_of_id && <EmbeddedPost original={p.repost_of} />}
               {p.updated_at !== p.created_at && <p className="mt-2 text-xs text-slate-400">({t('common.edited')})</p>}
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <LikeButton targetType="post" targetId={p.post_id} liked={p.liked} count={p.like_count} key={`like-${p.post_id}`} />
+                <RepostButton post={p} key={`rp-${p.post_id}`} />
                 {p.is_mine && (
                   <>
                     <button className="btn-ghost" onClick={() => setEditing(true)}>{t('common.edit')}</button>
@@ -106,7 +109,8 @@ function EditPostForm({ post, onDone, onCancel }) {
   const submit = async (e) => {
     e.preventDefault()
     try {
-      await api.updatePost(post.post_id, { title, body })
+      // A repost has no title; only its comment is editable
+      await api.updatePost(post.post_id, post.repost_of_id ? { body } : { title, body })
       onDone()
     } catch (err) {
       setError(err)
@@ -116,7 +120,9 @@ function EditPostForm({ post, onDone, onCancel }) {
   return (
     <form onSubmit={submit} className="mt-3 space-y-3">
       <ErrorBox error={error} />
-      <input className="input" required maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t('board.postTitle')} />
+      {!post.repost_of_id && (
+        <input className="input" required maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t('board.postTitle')} />
+      )}
       <MarkdownEditor required rows={6} value={body} onChange={setBody} aria-label={t('board.body')} />
       <div className="flex justify-end gap-2">
         <button type="button" className="btn-secondary" onClick={onCancel}>{t('common.cancel')}</button>
