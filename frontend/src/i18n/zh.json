@@ -295,5 +295,13 @@
     "trending": "本週熱門標籤",
     "showing": "標籤",
     "clear": "清除"
+  },
+  "reposts": {
+    "repost": "轉發",
+    "undo": "取消轉發",
+    "comment": "加上留言",
+    "commentPlaceholder": "加上留言（選填）…",
+    "reposted": "{{name}} 轉發了",
+    "removed": "原始貼文已被移除。"
   }
 }
