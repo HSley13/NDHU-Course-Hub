@@ -17,12 +17,16 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;
 -- Pre-loaded with curriculum data (CSIE, Finance, Business Management).
 -- department_id is a human-readable VARCHAR code, not a serial,
 -- because departments have stable abbreviations (e.g., 'CSIE').
+-- student_id_code: the 2-character 系所代碼 in digits 5-6 of a student ID
+--   (教務處 113學年度系所代碼表: CSIE 21, BM 32, FIN 36). Some departments
+--   use a letter (e.g. 3B), so it is text, not a number.
 CREATE TABLE department (
     department_id   VARCHAR(10)     PRIMARY KEY,
     name_en         VARCHAR(200)    NOT NULL,
     name_zh         VARCHAR(200)    NOT NULL,
     college_en      VARCHAR(200)    NOT NULL,
-    college_zh      VARCHAR(200)    NOT NULL
+    college_zh      VARCHAR(200)    NOT NULL,
+    student_id_code CHAR(2)         UNIQUE
 );
 
 -- =====================
@@ -65,18 +69,28 @@ CREATE TABLE course (
 -- =====================
 -- 4. USER
 -- =====================
--- Only students with @gms.ndhu.edu.tw emails can register.
+-- Only students can register. A student's school email is their student
+-- ID: 學號@gms.ndhu.edu.tw, a 9-character ID laid out as
+--   digit 1     degree: 4 bachelor, 6 master, 8 PhD
+--   digits 2-4  entry year (民國, e.g. 113)
+--   digits 5-6  department code (department.student_id_code)
+--   digit 7     class/group within the department
+--   digits 8-9  serial number
+-- Staff addresses (names, not IDs) fail the CHECK.
+-- degree_level and entry_year are GENERATED from the email, so they can
+-- never disagree with it; both depend only on email, a candidate key.
 -- preferred_language controls the UI language for this user.
 -- display_name is what shows on posts (when not anonymous).
 -- is_moderator: may review the report queue and remove reported content.
 --   There is no sign-up path to it; grant it with
 --   UPDATE "user" SET is_moderator = TRUE WHERE username = '...';
 CREATE TYPE language_enum AS ENUM ('en', 'zh');
+CREATE TYPE degree_enum AS ENUM ('bachelor', 'master', 'phd');
 
 CREATE TABLE "user" (
     user_id             SERIAL          PRIMARY KEY,
     email               VARCHAR(255)    NOT NULL UNIQUE
-                                        CHECK (email LIKE '%@gms.ndhu.edu.tw'),
+                                        CHECK (email ~ '^[468][0-9]{3}[0-9a-z]{2}[0-9]{3}@gms\.ndhu\.edu\.tw$'),
     username            VARCHAR(50)     NOT NULL UNIQUE,
     password_hash       VARCHAR(255)    NOT NULL,
     display_name        VARCHAR(100)    NOT NULL,
@@ -85,7 +99,14 @@ CREATE TABLE "user" (
     preferred_language  language_enum   NOT NULL DEFAULT 'en',
     created_at          TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     is_active           BOOLEAN         NOT NULL DEFAULT TRUE,
-    is_moderator        BOOLEAN         NOT NULL DEFAULT FALSE
+    is_moderator        BOOLEAN         NOT NULL DEFAULT FALSE,
+    degree_level        degree_enum     GENERATED ALWAYS AS (
+                            CASE left(email, 1)
+                                WHEN '4' THEN 'bachelor'::degree_enum
+                                WHEN '6' THEN 'master'::degree_enum
+                                ELSE 'phd'::degree_enum
+                            END) STORED,
+    entry_year          INT             GENERATED ALWAYS AS (substring(email, 2, 3)::int) STORED
 );
 
 -- =====================

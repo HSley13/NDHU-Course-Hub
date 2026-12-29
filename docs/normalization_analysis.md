@@ -24,9 +24,11 @@ This document verifies that every table in the schema satisfies **Third Normal F
 | name_zh        | non-key      |
 | college_en     | non-key      |
 | college_zh     | non-key      |
+| student_id_code | UK (nullable) |
 
 **Functional dependencies:**
-- department_id → name_en, name_zh, college_en, college_zh
+- department_id → name_en, name_zh, college_en, college_zh, student_id_code
+- student_id_code → department_id (candidate key where present)
 
 **Potential concern:** `college_en` and `college_zh` could be seen as dependent on a "college" entity, creating a transitive dependency (`department_id → college → college_en, college_zh`). However, since we don't track colleges as independent entities and a department's college assignment is a stable 1:1 mapping at NDHU, this denormalization is intentional to avoid an unnecessary join. If NDHU had many departments per college and college data changed frequently, we would extract a `college` table.
 
@@ -93,6 +95,8 @@ Both candidate keys are superkeys, so every determinant is a superkey.
 | created_at         | non-key |
 | is_active          | non-key |
 | is_moderator       | non-key |
+| degree_level       | generated |
+| entry_year         | generated |
 
 **Functional dependencies:**
 - user_id → all other attributes
@@ -100,6 +104,8 @@ Both candidate keys are superkeys, so every determinant is a superkey.
 - username → all other attributes (candidate key)
 
 Three candidate keys, all are superkeys. No non-key attribute determines another non-key attribute.
+
+`degree_level` and `entry_year` are derived from the email (email → degree_level, entry_year). That is not a transitive dependency: the determinant, `email`, is a candidate key. They are `GENERATED ALWAYS … STORED` columns, so the database computes them and they can never contradict the email (no update anomaly). `department_id` is *not* derived: a student may change it (e.g. after transferring), and it is NULL for departments the app doesn't cover, so the ID's department code only provides its initial value.
 
 **Verdict: BCNF** ✓
 
