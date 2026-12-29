@@ -423,6 +423,15 @@ docker compose up --build
 # That's it! Open http://localhost:5173 in your browser.
 ```
 
+On macOS without Docker Desktop, the CLI plus [Colima](https://github.com/abiosoft/colima) works:
+
+```bash
+brew install docker docker-compose docker-buildx colima
+colima start --cpu 4 --memory 6 --disk 20 --vm-type vz
+# Compose and Buildx are plugins; point Docker at them once:
+#   ~/.docker/config.json → "cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins"]
+```
+
 This will:
 1. Spin up PostgreSQL 16 with the schema and seed data auto-loaded
 2. Build and start the Go backend on port 8080
@@ -625,7 +634,7 @@ Per the [Term Project Guide](docs/15TermProjectGuide.pdf):
 - [x] **README**: This file — setup, architecture, API docs
 - [ ] **Final Report (PDF)**: draft in [`docs/report/`](docs/report/) (LaTeX); build with `docs/report/build.sh` → `docs/report/report.pdf`
 - [ ] **Demo Video (≤ 10 min)**: timed script in [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md); demo data via `scripts/demo_data.sh`
-- [ ] **Docker one-command setup**: `docker compose up --build`
+- [x] **Docker one-command setup**: `docker compose up --build` (verified on Apple Silicon with Colima: all three containers healthy, data and uploads persist across restarts)
 
 ---
 
