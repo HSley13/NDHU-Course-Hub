@@ -64,9 +64,13 @@ func queryCourses(ctx context.Context, db *pgxpool.Pool, sql string, args ...int
 	return courses, rows.Err()
 }
 
+const programColumns = `program_id, department_id, name_en, name_zh, required_credits, program_type,
+	offered_from, offered_until`
+
 func scanProgram(row pgx.Row) (model.Program, error) {
 	var p model.Program
-	err := row.Scan(&p.ProgramID, &p.DepartmentID, &p.NameEN, &p.NameZH, &p.RequiredCredits, &p.ProgramType)
+	err := row.Scan(&p.ProgramID, &p.DepartmentID, &p.NameEN, &p.NameZH, &p.RequiredCredits, &p.ProgramType,
+		&p.OfferedFrom, &p.OfferedUntil)
 	return p, err
 }
 
@@ -126,7 +130,7 @@ func (h *DepartmentHandler) ListPrograms(w http.ResponseWriter, r *http.Request)
 
 	rows, err := h.DB.Query(
 		r.Context(),
-		`SELECT program_id, department_id, name_en, name_zh, required_credits, program_type
+		`SELECT `+programColumns+`
 		 FROM program
 		 WHERE department_id = $1
 		 ORDER BY program_type, program_id`,
@@ -162,8 +166,7 @@ func (h *DepartmentHandler) GetProgram(w http.ResponseWriter, r *http.Request) {
 
 	p, err := scanProgram(h.DB.QueryRow(
 		r.Context(),
-		`SELECT program_id, department_id, name_en, name_zh, required_credits, program_type
-		 FROM program WHERE program_id = $1`,
+		`SELECT `+programColumns+` FROM program WHERE program_id = $1`,
 		programID,
 	))
 	if err != nil {
@@ -311,6 +314,7 @@ func (h *DepartmentHandler) GetCourse(w http.ResponseWriter, r *http.Request) {
 		r.Context(),
 		`SELECT `+courseColumns+`,
 		        p.program_id, p.department_id, p.name_en, p.name_zh, p.required_credits, p.program_type,
+		        p.offered_from, p.offered_until,
 		        dep.department_id, dep.name_en, dep.name_zh, dep.college_en, dep.college_zh,
 		        COUNT(rv.review_id),
 		        AVG(rv.rating)::float8, AVG(rv.difficulty)::float8, AVG(rv.workload)::float8
@@ -325,7 +329,7 @@ func (h *DepartmentHandler) GetCourse(w http.ResponseWriter, r *http.Request) {
 		&d.CourseID, &d.CourseCode, &d.ProgramID, &d.NameEN, &d.NameZH,
 		&d.Credits, &d.TypicalYear, &d.TypicalSemester, &d.RequiredInTrack, &d.EquivalentCodes,
 		&d.Program.ProgramID, &d.Program.DepartmentID, &d.Program.NameEN, &d.Program.NameZH,
-		&d.Program.RequiredCredits, &d.Program.ProgramType,
+		&d.Program.RequiredCredits, &d.Program.ProgramType, &d.Program.OfferedFrom, &d.Program.OfferedUntil,
 		&d.Department.DepartmentID, &d.Department.NameEN, &d.Department.NameZH,
 		&d.Department.CollegeEN, &d.Department.CollegeZH,
 		&d.ReviewSummary.ReviewCount,

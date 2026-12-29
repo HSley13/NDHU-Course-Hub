@@ -65,6 +65,9 @@ type Program struct {
 	NameZH          string `json:"name_zh"`
 	RequiredCredits int    `json:"required_credits"`
 	ProgramType     string `json:"program_type"` // "required" or "elective_track"
+	// Entry years (民國) whose students may choose it; nil = no bound
+	OfferedFrom  *int `json:"offered_from"`
+	OfferedUntil *int `json:"offered_until"`
 }
 
 // =====================
