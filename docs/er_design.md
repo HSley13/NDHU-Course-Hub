@@ -52,6 +52,9 @@
 - description_en (TEXT)
 - description_zh (TEXT)
 - icon (VARCHAR) — optional emoji or icon class
+- created_by (FK → User, nullable) — NULL for built-in categories
+- created_at (TIMESTAMP)
+- lower(name_en) and lower(name_zh) are each UNIQUE
 
 ### 6. Post
 - **post_id** (PK, SERIAL)
@@ -221,6 +224,9 @@ feed shows new posts and reviews for the courses they follow.
 12. Course → CourseReview: One-to-Many
     - A course can have many reviews
 
+13a. User → Category (created_by): One-to-Many (optional)
+    - A student can create categories; built-in ones have no creator
+
 13. User → Report: One-to-Many
     - A user can file many reports
     - A second User → Report relationship (resolved_by): a moderator closes many reports
@@ -297,4 +303,5 @@ feed shows new posts and reviews for the courses they follow.
 13. **Course equivalence**: courses in the same department with the same English name (e.g. BM_E111 / BM_E201 "Statistics II") are the same real course listed in two programs; completing either one counts for both. Derived by the `course_equivalence` view, never stored.
 14. **Acyclic prerequisites**: no course may (directly or transitively) require itself — CHECK for the direct case, a trigger with a recursive query for longer cycles. A prerequisite counts as met when the student completed it or an equivalent course.
 15. **One bookmark / follow per pair**: PRIMARY KEY(user_id, post_id) and (user_id, course_id); saving or following twice is a no-op. Deleted (soft-deleted) posts are hidden from saved lists.
+17. **Student-created categories**: any logged-in student can create a category (names unique ignoring case, at most 3 per student per day). Moderators can delete any category; one that still has posts must name another category to move them to, done in one transaction.
 16. **Moderation**: only users with is_moderator see the report queue. A decision closes every pending report on the same target at once: "remove" soft-deletes the post/comment (reviews have no soft delete, so they are deleted) and marks the reports 'resolved'; "dismiss" leaves the content and marks them 'dismissed'. Moderators see the real author even of anonymous content — the reason user_id is stored on anonymous items.
