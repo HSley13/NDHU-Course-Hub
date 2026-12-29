@@ -116,8 +116,9 @@ func (h *ReportHandler) CreateReport(w http.ResponseWriter, r *http.Request) {
 // ListReports returns the reports filed by the current user.
 // GET /api/v1/reports?status=pending
 //
-// There is no moderator role in this project, so users only see their own
-// reports — otherwise anyone could see who reported whom.
+// Users only see their own reports — otherwise anyone could see who
+// reported whom. Moderators work from the aggregated queue instead
+// (GET /moderation/reports), which leaves out reporter identities.
 func (h *ReportHandler) ListReports(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r.Context())
 
