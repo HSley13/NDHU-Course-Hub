@@ -482,6 +482,26 @@ func TestCourseReviews(t *testing.T) {
 		t.Errorf("partial update = %v", updated)
 	}
 	b.expect(http.StatusNotFound, "DELETE", fmt.Sprintf("/reviews/%d", int(created["review_id"].(float64))), nil, nil)
+
+	t.Run("grade is optional and can be removed again", func(t *testing.T) {
+		path := fmt.Sprintf("/reviews/%d", int(created["review_id"].(float64)))
+		if created["grade_received"] != nil {
+			t.Errorf("no grade given, got %v", created["grade_received"])
+		}
+		var r map[string]interface{}
+		a.expect(http.StatusOK, "PUT", path, map[string]interface{}{"grade_received": "A-", "semester_taken": "113-1"}, &r)
+		if r["grade_received"] != "A-" {
+			t.Errorf("grade = %v", r["grade_received"])
+		}
+		a.expect(http.StatusOK, "PUT", path, map[string]interface{}{"rating": 5}, &r)
+		if r["grade_received"] != "A-" {
+			t.Errorf("omitting the grade must keep it, got %v", r["grade_received"])
+		}
+		a.expect(http.StatusOK, "PUT", path, map[string]interface{}{"grade_received": ""}, &r)
+		if r["grade_received"] != nil || r["semester_taken"] != "113-1" {
+			t.Errorf("empty grade should clear only the grade: %v", r)
+		}
+	})
 }
 
 // ---- Course equivalence ----
