@@ -70,6 +70,7 @@ func New(db *pgxpool.Pool, cfg *config.Config, store storage.Store) chi.Router {
 	bookmarkHandler := &handler.BookmarkHandler{DB: db}
 	followHandler := &handler.FollowHandler{DB: db}
 	moderationHandler := &handler.ModerationHandler{DB: db}
+	mediaHandler := &handler.MediaHandler{DB: db, Store: store}
 
 	// Auth middleware factory — validates JWT from HTTP-only cookie
 	authMW := middleware.Auth(cfg.JWTSecret)
@@ -143,6 +144,11 @@ func New(db *pgxpool.Pool, cfg *config.Config, store storage.Store) chi.Router {
 			r.Put("/reviews/{id}", reviewHandler.UpdateReview)
 			r.Delete("/reviews/{id}", reviewHandler.DeleteReview)
 		})
+
+		// === Photos and videos ===
+		r.With(authMW).Post("/uploads", mediaHandler.Upload)
+		r.With(authMW).Delete("/uploads/{id}", mediaHandler.DeleteUpload)
+		r.With(optionalAuthMW).Get("/media/{key}", mediaHandler.Serve)
 
 		// === Likes (auth required; counts come with posts and comments) ===
 		r.With(authMW).Put("/likes/{type}/{id}", likeHandler.Like)
