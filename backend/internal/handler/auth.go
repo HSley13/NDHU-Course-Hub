@@ -202,7 +202,7 @@ func (h *AuthHandler) issueToken(w http.ResponseWriter, userID int) bool {
 // userColumns is the column list matching scanUser, shared by every
 // query that returns a user so the two never drift apart.
 const userColumns = `user_id, email, username, display_name, department_id,
-	year_of_study, preferred_language, created_at, is_active`
+	year_of_study, preferred_language, created_at, is_active, is_moderator`
 
 // scanUser scans a row selected with userColumns. Extra destinations
 // (e.g. password_hash for login) are scanned after the standard columns.
@@ -210,7 +210,7 @@ func scanUser(row pgx.Row, extra ...interface{}) (model.User, error) {
 	var u model.User
 	dest := append([]interface{}{
 		&u.UserID, &u.Email, &u.Username, &u.DisplayName, &u.DepartmentID,
-		&u.YearOfStudy, &u.PreferredLanguage, &u.CreatedAt, &u.IsActive,
+		&u.YearOfStudy, &u.PreferredLanguage, &u.CreatedAt, &u.IsActive, &u.IsModerator,
 	}, extra...)
 	err := row.Scan(dest...)
 	return u, err

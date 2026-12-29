@@ -68,6 +68,9 @@ CREATE TABLE course (
 -- Only students with @gms.ndhu.edu.tw emails can register.
 -- preferred_language controls the UI language for this user.
 -- display_name is what shows on posts (when not anonymous).
+-- is_moderator: may review the report queue and remove reported content.
+--   There is no sign-up path to it; grant it with
+--   UPDATE "user" SET is_moderator = TRUE WHERE username = '...';
 CREATE TYPE language_enum AS ENUM ('en', 'zh');
 
 CREATE TABLE "user" (
@@ -81,7 +84,8 @@ CREATE TABLE "user" (
     year_of_study       INT             CHECK (year_of_study BETWEEN 1 AND 6),
     preferred_language  language_enum   NOT NULL DEFAULT 'en',
     created_at          TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    is_active           BOOLEAN         NOT NULL DEFAULT TRUE
+    is_active           BOOLEAN         NOT NULL DEFAULT TRUE,
+    is_moderator        BOOLEAN         NOT NULL DEFAULT FALSE
 );
 
 -- =====================
@@ -182,6 +186,10 @@ CREATE TABLE course_review (
 -- =====================
 -- Users can report posts, comments, or reviews for moderation.
 -- Polymorphic target pattern (same as Vote).
+-- resolved_by: the moderator who closed the report (NULL while pending,
+--   or if that moderator's account was later deleted).
+-- The CHECK keeps status and resolved_at consistent: a report has a
+-- resolution time exactly when it is resolved or dismissed.
 CREATE TYPE report_target_enum AS ENUM ('post', 'comment', 'review');
 CREATE TYPE report_reason_enum AS ENUM (
     'spam',
@@ -202,7 +210,9 @@ CREATE TABLE report (
     description     TEXT,
     status          report_status_enum  NOT NULL DEFAULT 'pending',
     created_at      TIMESTAMP           NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    resolved_at     TIMESTAMP
+    resolved_at     TIMESTAMP,
+    resolved_by     INT                 REFERENCES "user"(user_id) ON DELETE SET NULL,
+    CHECK ((status IN ('resolved', 'dismissed')) = (resolved_at IS NOT NULL))
 );
 
 -- =====================
@@ -340,6 +350,11 @@ CREATE INDEX idx_review_course ON course_review(course_id, created_at DESC);
 
 -- Reports: list pending reports for moderation dashboard
 CREATE INDEX idx_report_status ON report(status, created_at ASC)
+    WHERE status = 'pending';
+
+-- Reports: find the pending reports on one target (duplicate check when
+-- filing, and closing them all at once when a moderator decides)
+CREATE INDEX idx_report_pending_target ON report(target_type, target_id)
     WHERE status = 'pending';
 
 -- Courses: look up by program (curriculum browser)

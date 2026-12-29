@@ -10,6 +10,7 @@ import CourseDetailPage from './pages/CourseDetailPage'
 import ProgressPage from './pages/ProgressPage'
 import ProfilePage from './pages/ProfilePage'
 import SavedPage from './pages/SavedPage'
+import ModerationPage from './pages/ModerationPage'
 import PostPage from './pages/PostPage'
 import NewPostPage from './pages/NewPostPage'
 import BoardPage from './pages/BoardPage'
@@ -32,6 +33,7 @@ export default function App() {
         <Route path="/board/:id" element={<PostPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/saved" element={<SavedPage />} />
+        <Route path="/moderation" element={<ModerationPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="*" element={<NotFound />} />

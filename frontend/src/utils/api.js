@@ -103,4 +103,9 @@ export const api = {
   follow: (code) => put(`/courses/${code}/follow`),
   unfollow: (code) => del(`/courses/${code}/follow`),
   feed: (limit) => get('/feed', { limit }),
+
+  // Moderation (moderators only)
+  moderationQueue: () => get('/moderation/reports'),
+  moderate: (targetType, targetId, action) =>
+    post('/moderation/decisions', { target_type: targetType, target_id: targetId, action }),
 }

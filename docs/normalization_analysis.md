@@ -92,6 +92,7 @@ Both candidate keys are superkeys, so every determinant is a superkey.
 | preferred_language | non-key |
 | created_at         | non-key |
 | is_active          | non-key |
+| is_moderator       | non-key |
 
 **Functional dependencies:**
 - user_id → all other attributes
@@ -234,11 +235,14 @@ Both determinants are superkeys. No transitive dependencies — `semester_taken`
 | status      | non-key |
 | created_at  | non-key |
 | resolved_at | non-key |
+| resolved_by | FK      |
 
 **Functional dependencies:**
 - report_id → all other attributes
 
 Simple single-key table. Same polymorphic note as vote applies to (target_type, target_id).
+
+`resolved_by` depends on the report (who closed *this* report), not on the target: two reports on the same post may in principle be closed by different moderators, so (target_type, target_id) → resolved_by does not hold and there is no transitive dependency. The CHECK linking `status` and `resolved_at` is a row-level integrity rule, not a functional dependency.
 
 **Verdict: BCNF** ✓
 
