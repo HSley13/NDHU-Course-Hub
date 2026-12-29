@@ -15,12 +15,13 @@ RUN CGO_ENABLED=0 GOOS=linux go build -o /app/server ./cmd/server
 FROM alpine:3.19
 
 RUN apk --no-cache add ca-certificates tzdata \
-    && adduser -D -H -u 10001 app
+    && adduser -D -H -u 10001 app \
+    && mkdir -p /app/uploads && chown app /app/uploads
 
 WORKDIR /app
 COPY --from=builder /app/server .
 
-# Run unprivileged; the server only needs to bind 8080
+# Run unprivileged; the server only needs to bind 8080 and write uploads
 USER app
 
 EXPOSE 8080

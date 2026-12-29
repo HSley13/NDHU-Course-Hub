@@ -53,6 +53,10 @@ services:
       JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
       JWT_EXPIRY: ${JWT_EXPIRY:-24h}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      # Photos and videos survive container rebuilds (swap for S3 later)
+      - uploads:/app/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -76,3 +80,4 @@ services:
 
 volumes:
   pgdata:
+  uploads:
