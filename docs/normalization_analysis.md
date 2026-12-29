@@ -125,11 +125,14 @@ Three candidate keys, all are superkeys. No non-key attribute determines another
 | description_en | non-key |
 | description_zh | non-key |
 | icon           | non-key |
+| created_by     | FK      |
+| created_at     | non-key |
 
 **Functional dependencies:**
 - category_id → all other attributes
+- lower(name_en) → category_id, lower(name_zh) → category_id (unique expression indexes make the names candidate keys, ignoring case)
 
-Simple single-key table, all attributes depend on PK.
+Every determinant is a candidate key. created_by records who made the category and depends only on it.
 
 **Verdict: BCNF** ✓
 

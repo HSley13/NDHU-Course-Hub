@@ -75,6 +75,8 @@ export const api = {
 
   // Community board
   categories: () => get('/categories'),
+  createCategory: (data) => post('/categories', data),
+  deleteCategory: (id, moveTo) => del(`/categories/${id}${qs({ move_to: moveTo })}`),
   posts: (filters) => get('/posts', filters),
   post: (id) => get(`/posts/${id}`),
   createPost: (data) => post('/posts', data),

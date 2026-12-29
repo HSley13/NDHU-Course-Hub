@@ -10,6 +10,7 @@ import VoteButtons from '../components/VoteButtons'
 import { markdownExcerpt } from '../utils/markdown'
 import Highlight from '../components/Highlight'
 import { BookmarkButton } from '../components/ToggleButtons'
+import { DeleteCategory, NewCategoryForm } from '../components/CategoryTools'
 
 export default function BoardPage() {
   const { t } = useTranslation()
@@ -81,6 +82,9 @@ export default function BoardPage() {
                 {localized(c, 'name')}
               </button>
             ))}
+            {user && (
+              <NewCategoryForm onCreated={(c) => { categories.reload(); update({ category_id: String(c.category_id) }) }} />
+            )}
           </nav>
         </aside>
 
@@ -98,6 +102,10 @@ export default function BoardPage() {
             </div>
           </div>
 
+          {user?.is_moderator && categoryById[category] && (
+            <DeleteCategory key={category} category={categoryById[category]} categories={categories.data}
+              onDeleted={() => { categories.reload(); update({ category_id: '' }) }} />
+          )}
           <ErrorBox error={result.error} onRetry={result.reload} />
           {result.loading && page === 1 ? (
             <Loading />

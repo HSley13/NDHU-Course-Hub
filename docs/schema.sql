@@ -122,14 +122,23 @@ CREATE TABLE "user" (
 -- Community board categories: Campus Life, Hualien Tips, Q&A, Confessions, etc.
 -- Bilingual names and descriptions for the UI language toggle.
 -- icon: a string identifier (e.g., 'campus', 'food') for the frontend.
+-- Students can create categories too: created_by is the creator (NULL for
+-- the built-in ones, or if the creator's account was deleted). Names are
+-- unique ignoring case, in each language (expression indexes below), so
+-- "Basketball" and "basketball" can't both exist.
 CREATE TABLE category (
     category_id     SERIAL          PRIMARY KEY,
-    name_en         VARCHAR(100)    NOT NULL,
-    name_zh         VARCHAR(100)    NOT NULL,
+    name_en         VARCHAR(100)    NOT NULL CHECK (btrim(name_en) <> ''),
+    name_zh         VARCHAR(100)    NOT NULL CHECK (btrim(name_zh) <> ''),
     description_en  TEXT,
     description_zh  TEXT,
-    icon            VARCHAR(50)
+    icon            VARCHAR(50),
+    created_by      INT             REFERENCES "user"(user_id) ON DELETE SET NULL,
+    created_at      TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE UNIQUE INDEX idx_category_name_en ON category (lower(name_en));
+CREATE UNIQUE INDEX idx_category_name_zh ON category (lower(name_zh));
 
 -- =====================
 -- 6. POST
