@@ -51,7 +51,8 @@ A bilingual (English / 中文) campus community platform for National Dong Hwa U
 - **Markdown** in posts and comments (GFM tables, task lists, code) with a Write / Preview editor — raw HTML is never rendered
 - Threaded replies (self-referencing comment → parent_comment)
 - Upvote / downvote system (one vote per user per target; voting the other way flips it)
-- Report system for moderation (spam, harassment, misinformation, etc.)
+- Report system (spam, harassment, misinformation, etc.) with a **moderation queue**: moderators see reported
+  content grouped by target (report count, reasons, notes, real author even when anonymous) and remove or dismiss it
 - Soft deletes — posts and comments are marked `is_deleted`, not removed
 - **Save posts** (☆) and **follow courses**; the Saved page shows your saved posts and a feed of new posts and reviews on followed courses
 - **Search** ranked by relevance: English stemming ("studying" finds "study"), Chinese substrings
@@ -151,7 +152,7 @@ Full documentation lives in the `docs/` folder:
 | Comment           | Threaded replies with anonymity toggle        |
 | CourseReview      | Structured course ratings and reviews         |
 | Vote              | Polymorphic upvote/downvote on posts+comments |
-| Report            | Moderation reports on posts+comments          |
+| Report            | Reports on posts, comments, and reviews; records which moderator closed them |
 
 ### Key Design Decisions
 
@@ -163,6 +164,7 @@ Full documentation lives in the `docs/` folder:
 - **Recursive queries**: `WITH RECURSIVE` walks the prerequisite graph; a trigger uses the same technique to reject cycles
 - **Views**: `course_equivalence` derives same-course pairs instead of storing them
 - **Search indexes**: a weighted full-text *expression* index (no stored tsvector, so `post` stays in 3NF) plus `pg_trgm` trigram indexes; a test checks via `EXPLAIN` that the planner uses them at 20k rows
+- **Moderation**: the queue aggregates pending reports per target with `GROUP BY` + `array_agg(DISTINCT …)`; a decision closes all of them and hides the content in one transaction, and a `CHECK` keeps `status` and `resolved_at` consistent. The moderator flag is re-read from the database on every request, so revoking it is immediate
 - **Set operations & HAVING**: the audit computes missing courses as `required EXCEPT done` and shared courses with `GROUP BY … HAVING COUNT(DISTINCT program_id) > 1`
 
 ---
@@ -291,12 +293,25 @@ vote, and **409** when repeating the same vote.
 | POST   | `/reports`                         | Report a post, comment, or review | Yes |
 | GET    | `/reports`                         | List my own reports            | Yes  |
 
+### Moderation (moderators only — others get 403)
+
+| Method | Endpoint                           | Description                    | Auth |
+|--------|------------------------------------|--------------------------------|------|
+| GET    | `/moderation/reports`              | Pending reports grouped by target, most-reported first | Moderator |
+| POST   | `/moderation/decisions`            | `{target_type, target_id, action: "remove" \| "dismiss"}` — closes every pending report on that target | Moderator |
+
+There is no way to become a moderator from the app. Grant it in SQL:
+
+```sql
+UPDATE "user" SET is_moderator = TRUE WHERE username = 'your_username';
+```
+
 ---
 
 ### Response conventions
 
 - Errors are always `{"error": "message"}` with a meaningful status
-  (400 validation, 401 auth, 404 missing/not yours, 409 duplicate).
+  (400 validation, 401 auth, 403 not a moderator, 404 missing/not yours, 409 duplicate).
 - Lists return `[]`, never `null`. `GET /posts` returns
   `{"posts": [...], "page", "limit", "has_more"}`; `GET /courses/:code/reviews`
   returns `{"summary": {review_count, avg_rating, ...}, "reviews": [...]}`.
@@ -549,6 +564,13 @@ npm test          # Vitest: comment tree, localization, API client
 - [x] Write a review → ratings stored (1-5 each)
 - [x] Write second review for same course → 409 conflict
 - [x] List reviews → average ratings computed
+
+**Moderation:**
+- [x] Students get 403 on the queue; revoking the flag takes effect without logging out
+- [x] Three reports on one post → one queue item with `report_count = 3`, distinct reasons, the real author
+- [x] Remove → post hidden, all its reports `resolved` with `resolved_by`; deciding again → 404
+- [x] Dismiss → content stays, reports `dismissed`
+- [x] `status = 'resolved'` without `resolved_at` → rejected by the CHECK
 
 **Bilingual:**
 - [x] All catalog and category responses carry both `name_en` and `name_zh`; the UI picks one
