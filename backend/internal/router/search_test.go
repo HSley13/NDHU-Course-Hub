@@ -160,7 +160,7 @@ func TestSearchUsesIndexes(t *testing.T) {
 
 	setup := []string{
 		`INSERT INTO "user" (email, username, password_hash, display_name)
-		 VALUES ('bulk@gms.ndhu.edu.tw', 'bulk_loader', 'x', 'Bulk')`,
+		 VALUES ('499999999@gms.ndhu.edu.tw', 'bulk_loader', 'x', 'Bulk')`,
 		`INSERT INTO post (user_id, category_id, title, body)
 		 SELECT (SELECT user_id FROM "user" WHERE username = 'bulk_loader'), 1 + i % 6,
 		        'Filler post ' || i || ' about topic ' || (i % 97),

@@ -20,6 +20,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -151,6 +152,13 @@ func (c *client) expect(want int, method, path string, body, out interface{}) {
 
 var userSeq = time.Now().UnixNano() % 1_000_000
 
+// studentEmail builds a valid, unique student-ID address. Department code
+// 99 isn't one of ours, so these students start with no department.
+func studentEmail(n int64) string {
+	n %= 16_000
+	return fmt.Sprintf("4%03d99%d%02d@gms.ndhu.edu.tw", 100+n/1000, n/100%10, n%100)
+}
+
 // registered returns a logged-in client for a fresh unique student.
 func registered(t *testing.T) (*client, map[string]interface{}) {
 	t.Helper()
@@ -158,7 +166,7 @@ func registered(t *testing.T) (*client, map[string]interface{}) {
 	userSeq++
 	var user map[string]interface{}
 	c.expect(http.StatusCreated, "POST", "/auth/register", map[string]interface{}{
-		"email":    fmt.Sprintf("s%d@gms.ndhu.edu.tw", userSeq),
+		"email":    studentEmail(userSeq),
 		"username": fmt.Sprintf("student%d", userSeq),
 		"password": "correct-horse",
 	}, &user)
@@ -169,7 +177,8 @@ func registered(t *testing.T) (*client, map[string]interface{}) {
 
 func TestAuth(t *testing.T) {
 	c := newClient(t)
-	email := fmt.Sprintf("auth%d@gms.ndhu.edu.tw", userSeq)
+	userSeq++
+	email := studentEmail(userSeq)
 	reg := map[string]interface{}{
 		"email": email, "username": fmt.Sprintf("auth%d", userSeq),
 		"password": "correct-horse", "department_id": "CSIE", "year_of_study": 3,
@@ -184,9 +193,44 @@ func TestAuth(t *testing.T) {
 		t.Error("password hash leaked in response")
 	}
 
-	t.Run("non-NDHU email rejected", func(t *testing.T) {
-		bad := map[string]interface{}{"email": "x@gmail.com", "username": "x", "password": "correct-horse"}
-		newClient(t).expect(http.StatusBadRequest, "POST", "/auth/register", bad, nil)
+	t.Run("only student-ID addresses accepted", func(t *testing.T) {
+		for _, email := range []string{
+			"x@gmail.com",
+			"411321001@gmail.com",        // wrong domain
+			"chen.wei@gms.ndhu.edu.tw",   // staff-style name
+			"41132100@gms.ndhu.edu.tw",   // 8 characters
+			"4113210012@gms.ndhu.edu.tw", // 10 characters
+			"511321001@gms.ndhu.edu.tw",  // 5 is not a degree digit
+		} {
+			bad := map[string]interface{}{"email": email, "username": "x", "password": "correct-horse"}
+			if got := newClient(t).do("POST", "/auth/register", bad, nil); got != http.StatusBadRequest {
+				t.Errorf("%s: status %d, want 400", email, got)
+			}
+		}
+	})
+	t.Run("student ID fills department, degree, and entry year", func(t *testing.T) {
+		cases := []struct {
+			email, dept, degree string
+			entry               float64
+		}{
+			{"411221042@gms.ndhu.edu.tw", "CSIE", "bachelor", 112}, // CSIE = 21
+			{"611336105@gms.ndhu.edu.tw", "FIN", "master", 113},    // FIN = 36
+			{"811432101@gms.ndhu.edu.tw", "BM", "phd", 114},        // BM = 32
+			{"41133B101@gms.ndhu.edu.tw", "", "bachelor", 113},     // lettered code, not ours
+		}
+		for i, tc := range cases {
+			var u map[string]interface{}
+			newClient(t).expect(http.StatusCreated, "POST", "/auth/register", map[string]interface{}{
+				"email": tc.email, "username": fmt.Sprintf("idcase%d_%d", userSeq, i), "password": "correct-horse",
+			}, &u)
+			dept, _ := u["department_id"].(string)
+			if dept != tc.dept || u["degree_level"] != tc.degree || u["entry_year"] != tc.entry {
+				t.Errorf("%s → dept %q degree %v entry %v", tc.email, dept, u["degree_level"], u["entry_year"])
+			}
+			if u["email"] != strings.ToLower(tc.email) {
+				t.Errorf("email should be stored lowercase: %v", u["email"])
+			}
+		}
 	})
 	t.Run("duplicate email conflicts", func(t *testing.T) {
 		newClient(t).expect(http.StatusConflict, "POST", "/auth/register", reg, nil)
