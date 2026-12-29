@@ -18,12 +18,16 @@ INSERT INTO department (department_id, name_en, name_zh, college_en, college_zh,
 -- =====================
 -- PROGRAMS — CSIE
 -- =====================
-INSERT INTO program (program_id, department_id, name_en, name_zh, required_credits, program_type) VALUES
-('CSIE_FUND',     'CSIE', 'Fundamental Program',                    '基礎學程',             23, 'required'),
-('CSIE_CORE1',    'CSIE', 'Core Program (I)',                        '核心學程(一)',           0, 'required'),
-('CSIE_CORE2',    'CSIE', 'Core Program (II)',                       '核心學程(二)',           0, 'required'),
-('CSIE_ELEC_MIC', 'CSIE', 'Multimedia and Intelligent Computing',   '多媒體與智慧計算學程',   21, 'elective_track'),
-('CSIE_ELEC_NS',  'CSIE', 'Network and System',                     '網路與系統學程',         21, 'elective_track');
+-- Elective tracks by cohort (offered_from / offered_until = 民國 entry year):
+-- the 112-113 curricula offer two tracks (choose one); from 114 the only
+-- track is Information Technology and Intelligent Systems.
+INSERT INTO program (program_id, department_id, name_en, name_zh, required_credits, program_type, offered_from, offered_until) VALUES
+('CSIE_FUND',      'CSIE', 'Fundamental Program',                          '基礎學程',               23, 'required',       NULL, NULL),
+('CSIE_CORE1',     'CSIE', 'Core Program (I)',                              '核心學程(一)',             0, 'required',       NULL, NULL),
+('CSIE_CORE2',     'CSIE', 'Core Program (II)',                             '核心學程(二)',             0, 'required',       NULL, NULL),
+('CSIE_ELEC_MIC',  'CSIE', 'Multimedia and Intelligent Computing',         '多媒體與智慧計算學程',     21, 'elective_track', NULL, 113),
+('CSIE_ELEC_NS',   'CSIE', 'Network and System',                           '網路與系統學程',           21, 'elective_track', NULL, 113),
+('CSIE_ELEC_ITIS', 'CSIE', 'Information Technology and Intelligent Systems', '資訊科技與智慧系統學程', 21, 'elective_track', 114,  NULL);
 
 -- =====================
 -- PROGRAMS — Finance
@@ -113,6 +117,69 @@ INSERT INTO course (course_code, program_id, name_en, name_zh, credits, typical_
 ('CSIE_E213', 'CSIE_ELEC_NS', 'Network Security',                 '網路安全',           3, 4, 1, FALSE),
 ('CSIE_E214', 'CSIE_ELEC_NS', 'Wireless Networks',                '無線網路',           3, 4, 1, FALSE),
 ('CSIE_E215', 'CSIE_ELEC_NS', 'Cryptography',                     '密碼學',             3, 4, 2, FALSE);
+
+-- CSIE Elective Track — Information Technology and Intelligent Systems
+-- (114 curriculum on; 課規查詢 114 學年度資訊科技與智慧系統學程, 21 credits,
+-- every course elective, all 3 credits). Course numbers are this app's own;
+-- the official numbers are CSIE21400 … MS__41200 in the same order. Several
+-- share an English name with an older track's course (e.g. Database
+-- Systems), so course_equivalence counts them as the same course.
+INSERT INTO course (course_code, program_id, name_en, name_zh, credits, typical_year, typical_semester, required_in_track) VALUES
+('CSIE_I101', 'CSIE_ELEC_ITIS', 'Introduction to Bioinformatics', '生物資訊學導論', 3, 3, 1, FALSE),
+('CSIE_I102', 'CSIE_ELEC_ITIS', 'Database Systems', '資料庫系統', 3, 4, 2, FALSE),
+('CSIE_I103', 'CSIE_ELEC_ITIS', 'Introduction to Image Processing', '影像處理導論', 3, 3, 1, FALSE),
+('CSIE_I104', 'CSIE_ELEC_ITIS', 'Software Engineering', '軟體工程', 3, 3, 2, FALSE),
+('CSIE_I105', 'CSIE_ELEC_ITIS', 'Information Security', '資訊安全', 3, 3, 2, FALSE),
+('CSIE_I106', 'CSIE_ELEC_ITIS', 'System Programming', '系統程式', 3, 3, 2, FALSE),
+('CSIE_I107', 'CSIE_ELEC_ITIS', 'Computer Vision', '電腦視覺', 3, 3, 1, FALSE),
+('CSIE_I108', 'CSIE_ELEC_ITIS', 'Graph Theory', '圖形理論', 3, 4, 2, FALSE),
+('CSIE_I109', 'CSIE_ELEC_ITIS', 'Network Programming Design', '網路程式設計', 3, 3, 2, FALSE),
+('CSIE_I110', 'CSIE_ELEC_ITIS', 'Internet Protocols', '網際網路通訊協定', 3, 4, 1, FALSE),
+('CSIE_I111', 'CSIE_ELEC_ITIS', 'Wireless Networks', '無線網路', 3, 4, 2, FALSE),
+('CSIE_I112', 'CSIE_ELEC_ITIS', 'Computer Networks', '計算機網路', 3, 3, 2, FALSE),
+('CSIE_I113', 'CSIE_ELEC_ITIS', 'Introduction to Digital Signal Processing', '數位訊號處理導論', 3, 3, 1, FALSE),
+('CSIE_I114', 'CSIE_ELEC_ITIS', 'Introduction to Virtual Reality', '虛擬實境導論', 3, 3, 2, FALSE),
+('CSIE_I115', 'CSIE_ELEC_ITIS', 'Introduction to Soft Computing', '柔性計算導論', 3, 3, 2, FALSE),
+('CSIE_I116', 'CSIE_ELEC_ITIS', 'Introduction to Embedded System Design', '嵌入式系統設計概論', 3, 3, 2, FALSE),
+('CSIE_I117', 'CSIE_ELEC_ITIS', 'XML Design and Applications', 'XML設計與應用', 3, 3, 2, FALSE),
+('CSIE_I118', 'CSIE_ELEC_ITIS', 'Introductory Machine Learning', '機器學習導論', 3, 3, 1, FALSE),
+('CSIE_I119', 'CSIE_ELEC_ITIS', 'Introduction to Big Data Analytics', '大數據分析導論', 3, 3, 1, FALSE),
+('CSIE_I120', 'CSIE_ELEC_ITIS', 'Introductory Deep Learning', '深度學習導論', 3, 3, 1, FALSE),
+('CSIE_I121', 'CSIE_ELEC_ITIS', 'Introduction to Data Science', '資料科學導論', 3, 3, 2, FALSE),
+('CSIE_I122', 'CSIE_ELEC_ITIS', 'Introduction to Generative AI', '生成式AI導論', 3, 4, 1, FALSE),
+('CSIE_I123', 'CSIE_ELEC_ITIS', 'Scalable Computing: Foundation and Practice', '可擴展運算基礎與實務', 3, 4, 2, FALSE),
+('CSIE_I124', 'CSIE_ELEC_ITIS', 'Programming Multimedia APPs for Mobile Platforms', '行動裝置多媒體應用程式設計實作', 3, 3, 1, FALSE),
+('CSIE_I125', 'CSIE_ELEC_ITIS', 'Smart Mobile Application Design', '智慧行動應用設計', 3, 4, 1, FALSE),
+('CSIE_I126', 'CSIE_ELEC_ITIS', 'Foundation and Practice of Deep Learning', '深度學習基石與實務', 3, 4, 2, FALSE),
+('CSIE_I127', 'CSIE_ELEC_ITIS', 'Artificial Intelligence', '人工智慧', 3, 4, 1, FALSE),
+('CSIE_I128', 'CSIE_ELEC_ITIS', 'Image Processing', '影像處理', 3, 4, 1, FALSE),
+('CSIE_I129', 'CSIE_ELEC_ITIS', 'Distributed Systems', '分散式系統', 3, 4, 2, FALSE),
+('CSIE_I130', 'CSIE_ELEC_ITIS', 'Computer Networks and Communications', '電腦網路與通訊', 3, 4, 1, FALSE),
+('CSIE_I131', 'CSIE_ELEC_ITIS', 'Next Generation Internets', '下一代網際網路', 3, 4, 2, FALSE),
+('CSIE_I132', 'CSIE_ELEC_ITIS', 'Advanced Algorithms', '高等演算法', 3, 4, 1, FALSE),
+('CSIE_I133', 'CSIE_ELEC_ITIS', 'Advanced Graph Theory', '高等圖形理論', 3, 4, 2, FALSE),
+('CSIE_I134', 'CSIE_ELEC_ITIS', 'Pattern Recognition', '圖型識別', 3, 4, 1, FALSE),
+('CSIE_I135', 'CSIE_ELEC_ITIS', 'Very Large Integrated Circuit Design', '超大型積體電路設計', 3, 4, 2, FALSE),
+('CSIE_I136', 'CSIE_ELEC_ITIS', 'Intelligent System Design', '智慧型系統設計', 3, 4, 2, FALSE),
+('CSIE_I137', 'CSIE_ELEC_ITIS', 'Advanced Information Retrieval', '高等資訊檢索', 3, 4, 1, FALSE),
+('CSIE_I138', 'CSIE_ELEC_ITIS', 'Wireless Internet', '無線網際網路', 3, 4, 1, FALSE),
+('CSIE_I139', 'CSIE_ELEC_ITIS', 'Data Mining', '資料探勘', 3, 4, 1, FALSE),
+('CSIE_I140', 'CSIE_ELEC_ITIS', 'Project Management', '專案管理', 3, 4, 2, FALSE),
+('CSIE_I141', 'CSIE_ELEC_ITIS', 'Big Data Systems', '大數據系統', 3, 4, 2, FALSE),
+('CSIE_I142', 'CSIE_ELEC_ITIS', 'Optimization Methods and Applications', '最佳化方法與應用', 3, 4, 2, FALSE),
+('CSIE_I143', 'CSIE_ELEC_ITIS', 'Machine Learning', '機器學習', 3, 4, 2, FALSE),
+('CSIE_I144', 'CSIE_ELEC_ITIS', 'Blockchain Principle and Application', '區塊鏈原理與應用', 3, 4, 2, FALSE),
+('CSIE_I145', 'CSIE_ELEC_ITIS', 'Recommender System', '推薦系統', 3, 4, 2, FALSE),
+('CSIE_I146', 'CSIE_ELEC_ITIS', 'Information Security Management System', '資訊安全管理系統', 3, 4, 1, FALSE),
+('CSIE_I147', 'CSIE_ELEC_ITIS', 'Realization of Soft Computing Systems', '柔性計算系統實務', 3, 4, 1, FALSE),
+('CSIE_I148', 'CSIE_ELEC_ITIS', 'Intelligent IoT Technologies and Applications', '智慧物聯網技術與應用', 3, 4, 2, FALSE),
+('CSIE_I149', 'CSIE_ELEC_ITIS', 'Unmanned Aerial Vehicle in Mobile Networks', '行動網路之無人載具系統與應用', 3, 4, 2, FALSE),
+('CSIE_I150', 'CSIE_ELEC_ITIS', 'Theory of Computer Games', '電腦對局理論', 3, 4, 1, FALSE),
+('CSIE_I151', 'CSIE_ELEC_ITIS', 'Machine Learning in Computer Vision', '電腦視覺與機器學習', 3, 4, 2, FALSE),
+('CSIE_I152', 'CSIE_ELEC_ITIS', 'Clinical Medicine and Smart Healthcare', '臨床醫學與智慧醫療照護', 3, 4, 1, FALSE),
+('CSIE_I153', 'CSIE_ELEC_ITIS', 'Mobile Payment Applications and Implementations', '數位支付應用與實務', 3, 3, 2, FALSE),
+('CSIE_I154', 'CSIE_ELEC_ITIS', 'Field Practice', '企業實習', 3, 4, 2, FALSE),
+('CSIE_I155', 'CSIE_ELEC_ITIS', 'The Basic Certification Course for IC Substrate Process', 'IC載板製程基礎認證課程', 3, 4, 2, FALSE);
 
 -- =====================
 -- COURSES — Finance: Management Foundation
