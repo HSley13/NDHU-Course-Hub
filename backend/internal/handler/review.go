@@ -240,16 +240,18 @@ func (h *ReviewHandler) UpdateReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// null leaves a field unchanged; for the optional text fields an empty
+	// string clears them, so a grade can be removed after it was given.
 	tag, err := h.DB.Exec(
 		r.Context(),
 		`UPDATE course_review
 		 SET rating = COALESCE($1, rating),
 		     difficulty = COALESCE($2, difficulty),
 		     workload = COALESCE($3, workload),
-		     body = COALESCE($4, body),
+		     body = CASE WHEN $4::text IS NULL THEN body ELSE NULLIF($4, '') END,
 		     is_anonymous = COALESCE($5, is_anonymous),
-		     semester_taken = COALESCE($6, semester_taken),
-		     grade_received = COALESCE($7, grade_received)
+		     semester_taken = CASE WHEN $6::varchar IS NULL THEN semester_taken ELSE NULLIF($6, '') END,
+		     grade_received = CASE WHEN $7::varchar IS NULL THEN grade_received ELSE NULLIF($7, '') END
 		 WHERE review_id = $8 AND user_id = $9`,
 		req.Rating, req.Difficulty, req.Workload, req.Body, req.IsAnonymous,
 		req.SemesterTaken, req.GradeReceived, reviewID, userID,
