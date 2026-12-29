@@ -13,7 +13,8 @@
     "logout": "Log out",
     "profile": "Profile",
     "language": "中文",
-    "saved": "Saved"
+    "saved": "Saved",
+    "moderation": "Moderation"
   },
   "theme": {
     "label": "Theme: {{theme}} (click to change)",
@@ -234,5 +235,26 @@
     "deactivate": "Deactivate account",
     "confirmDeactivate": "Deactivate your account? You will be logged out and can no longer log in.",
     "memberSince": "Member since {{date}}"
+  },
+  "moderation": {
+    "title": "Moderation queue",
+    "forbidden": "Only moderators can see this page.",
+    "empty": "No reports waiting. 🎉",
+    "reportCount": "{{count}} report",
+    "reportCount_other": "{{count}} reports",
+    "types": {
+      "post": "Post",
+      "comment": "Comment",
+      "review": "Review"
+    },
+    "commentOn": "Comment on “{{title}}”",
+    "reviewOf": "Review of {{code}}",
+    "by": "by @{{author}}",
+    "postedAnonymously": "posted anonymously",
+    "alreadyRemoved": "Already removed",
+    "remove": "Remove",
+    "dismiss": "Dismiss",
+    "close": "Close reports",
+    "confirmRemove": "Remove this content and resolve its reports?"
   }
 }
