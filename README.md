@@ -56,6 +56,9 @@ A bilingual (English / 中文) campus community platform for National Dong Hwa U
 - **Markdown** in posts and comments (GFM tables, task lists, code) with a Write / Preview editor — raw HTML is never rendered
 - Threaded replies (self-referencing comment → parent_comment)
 - **Likes** (♥) on posts and comments, Instagram-style; “Top” sorts by likes
+- **Photos and videos** on posts (up to 10) and comments (up to 4): JPEG/PNG/GIF/WebP ≤ 10 MB, MP4/WebM ≤ 50 MB.
+  The type is checked from the file's content; files are stored on the server's disk behind a small storage interface
+  (ready to swap for S3), and media of deleted posts stop being served
 - **Reposts** (🔁) with an optional comment; the original is embedded, reposts never chain, and you can undo one
 - **Hashtags**: `#tags` in posts (any script, e.g. `#期中考`) become links; filter the board by tag and see the week's trending tags
 - Report system (spam, harassment, misinformation, etc.) with a **moderation queue**: moderators see reported
@@ -276,6 +279,19 @@ Chinese), or fuzzy (trigram) matches; with `q`, `sort` defaults to `relevance`
 | PUT    | `/reviews/:id`                     | Edit own review                | Yes  |
 | DELETE | `/reviews/:id`                     | Delete own review              | Yes  |
 
+### Photos & Videos
+
+| Method | Endpoint                           | Description                    | Auth |
+|--------|------------------------------------|--------------------------------|------|
+| POST   | `/uploads`                         | Upload one file (multipart field `file`) → `{media_id, url, kind}` | Yes |
+| DELETE | `/uploads/:id`                     | Remove one of my uploads that isn't posted yet | Yes |
+| GET    | `/media/:key`                      | The file (supports `Range`, so videos can seek) | No* |
+
+Publish with `media_ids` on `POST /posts` (≤ 10) or `POST /posts/:id/comments` (≤ 4); with media,
+the text is optional. Posts and comments carry a `media` array. *Unposted uploads are visible only
+to their uploader, and media of deleted posts or comments are not served. A student can have at most
+20 unposted uploads.
+
 ### Likes
 
 | Method | Endpoint                           | Description                    | Auth |
@@ -458,6 +474,9 @@ JWT_EXPIRY=24h
 
 # CORS
 FRONTEND_URL=http://localhost:5173
+
+# Uploaded photos and videos
+UPLOAD_DIR=uploads
 ```
 
 ---
@@ -480,7 +499,8 @@ ever talks to one origin.
 - **Database auto-seeds**: PostgreSQL's `docker-entrypoint-initdb.d/` runs `.sql` files alphabetically on first start. Schema goes first (`01-`), seed data second (`02-`).
 - **Health checks**: the backend waits for PostgreSQL, and nginx waits for a healthy backend (`/health`).
 - **Reseeding**: init scripts only run on an empty volume — `docker compose down -v` to start fresh.
-- **Persistent volume**: `pgdata` keeps database across container restarts.
+- **Persistent volumes**: `pgdata` keeps the database and `uploads` keeps photos/videos across container restarts.
+- **Upload size**: nginx accepts request bodies up to 55 MB; the backend enforces 10 MB per image and 50 MB per video.
 - **Single command**: `docker compose up --build` → full running system.
 
 ---
