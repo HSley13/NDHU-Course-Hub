@@ -124,6 +124,7 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 			r.Use(authMW)
 			r.Post("/posts", postHandler.CreatePost)
 			r.Post("/posts/{id}/repost", postHandler.Repost)
+			r.Delete("/posts/{id}/repost", postHandler.Unrepost)
 			r.Put("/posts/{id}", postHandler.UpdatePost)
 			r.Delete("/posts/{id}", postHandler.DeletePost)
 

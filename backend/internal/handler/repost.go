@@ -103,3 +103,30 @@ func (h *PostHandler) Repost(w http.ResponseWriter, r *http.Request) {
 
 	h.respondPost(w, r, http.StatusCreated, repostID, userID)
 }
+
+// Unrepost deletes the viewer's repost of a post (or of a repost's original).
+// DELETE /api/v1/posts/{id}/repost
+func (h *PostHandler) Unrepost(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r.Context())
+	postID, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		respondError(w, http.StatusBadRequest, "invalid post ID")
+		return
+	}
+
+	tag, err := h.DB.Exec(r.Context(),
+		`UPDATE post SET is_deleted = true, updated_at = NOW()
+		 WHERE user_id = $1 AND is_deleted = false
+		   AND repost_of_id = (SELECT COALESCE(repost_of_id, post_id) FROM post WHERE post_id = $2)`,
+		userID, postID)
+	if err != nil {
+		log.Printf("ERROR undoing repost: %v", err)
+		respondError(w, http.StatusInternalServerError, "failed to undo repost")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		respondError(w, http.StatusNotFound, "you haven't reposted this")
+		return
+	}
+	respondJSON(w, http.StatusOK, map[string]string{"message": "repost removed"})
+}
