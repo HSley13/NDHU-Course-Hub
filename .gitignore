@@ -24,3 +24,10 @@ frontend/dist/
 .vscode/
 .idea/
 backups/
+
+# Report build output
+docs/report/*.aux
+docs/report/*.log
+docs/report/*.out
+docs/report/*.toc
+docs/report/report.pdf

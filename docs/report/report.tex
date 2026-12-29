@@ -1,0 +1,116 @@
+% NDHU Student Hub — Database Systems term project report.
+% Build: docs/report/build.sh  (XeLaTeX, run twice for references)
+\documentclass[10pt,twocolumn,a4paper]{article}
+
+\usepackage[a4paper,top=20mm,bottom=22mm,left=16mm,right=16mm,columnsep=6.5mm]{geometry}
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,array,colortbl}
+\usepackage[table,dvipsnames]{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,shapes.geometric,calc,backgrounds}
+\usepackage{caption,subcaption}
+\usepackage{fancyhdr}
+\usepackage{microtype}
+\usepackage{float}
+\usepackage{etoolbox}
+\usepackage[hidelinks]{hyperref}
+
+% ---------- Fonts ----------
+\setmainfont{STIX Two Text}
+\setsansfont{Helvetica Neue}
+\setmonofont{Menlo}[Scale=0.80]
+\newfontfamily\zhfont{Heiti TC}
+\newcommand{\zh}[1]{{\zhfont #1}}
+
+% ---------- Colours ----------
+\definecolor{accent}{HTML}{0F5E9C}
+\definecolor{codebg}{HTML}{F5F7FA}
+\definecolor{codekw}{HTML}{0F5E9C}
+\definecolor{codecm}{HTML}{6A737D}
+\definecolor{codestr}{HTML}{B3541E}
+\definecolor{rulegray}{HTML}{B8C0CC}
+
+% ---------- Section headings (journal style, no extra packages) ----------
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{-2.2ex plus -.5ex minus -.2ex}{1.0ex}%
+  {\normalfont\sffamily\bfseries\large\color{accent}}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-1.8ex plus -.4ex minus -.2ex}{0.6ex}%
+  {\normalfont\sffamily\bfseries\normalsize}}
+\renewcommand\subsubsection{\@startsection{subsubsection}{3}{\z@}{-1.2ex plus -.2ex}{-0.6em}%
+  {\normalfont\itshape}}
+\renewcommand\@seccntformat[1]{\csname the#1\endcsname.\quad}
+\makeatother
+
+% ---------- Captions ----------
+\captionsetup{font=small,labelfont={sf,bf},labelsep=period,justification=justified,singlelinecheck=true}
+
+% ---------- Code listings ----------
+\lstdefinelanguage{PGSQL}[]{SQL}{
+  morekeywords={RECURSIVE,LATERAL,FILTER,EXCEPT,RETURNING,CONFLICT,NOTHING,ORDINALITY,GENERATED,ALWAYS,STORED,
+    REFERENCES,CASCADE,TRIGGER,FUNCTION,RETURNS,BEGIN,END,IF,THEN,RAISE,EXCEPTION,USING,ERRCODE,HINT,DECLARE,
+    FOUND,NEW,EXECUTE,PROCEDURE,ROWTYPE,LANGUAGE,plpgsql,ENUM,TYPE,VIEW,INDEX,UNIQUE,CHECK,PARTIAL,ANY,ARRAY,
+    unnest,EXISTS,COALESCE,MIN,MAX,COUNT,SUM,ILIKE,BOOLEAN,SERIAL,VARCHAR,TIMESTAMP,INT,SMALLINT,TEXT,CHAR},
+  sensitive=false}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecm}\itshape,
+  stringstyle=\color{codestr},
+  backgroundcolor=\color{codebg},
+  frame=leftline, framerule=1.2pt, rulecolor=\color{accent},
+  xleftmargin=4pt, framexleftmargin=4pt,
+  columns=fullflexible, keepspaces=true,
+  breaklines=true, breakatwhitespace=true,
+  showstringspaces=false, tabsize=2,
+  aboveskip=6pt, belowskip=6pt,
+  captionpos=b,
+  literate={→}{{$\rightarrow$}}1 {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {—}{{---}}1
+}
+\renewcommand{\lstlistingname}{Listing}
+
+% ---------- Tables ----------
+\renewcommand{\arraystretch}{1.15}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+% ---------- Header / footer ----------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\footnotesize\sffamily NDHU Student Hub: A Relational Campus Platform}
+\fancyhead[R]{\footnotesize\sffamily CSIE30600 Database Systems --- Term Project, Fall 2026}
+\fancyfoot[C]{\footnotesize\sffamily\thepage}
+
+% ---------- Small helpers ----------
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\tbl}[1]{\textsf{\small #1}}       % table / relation names
+\newcommand{\TODO}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+
+\raggedbottom
+\begin{document}
+
+\twocolumn[
+\begin{@twocolumnfalse}
+  \input{sections/00-title}
+\end{@twocolumnfalse}
+]
+\thispagestyle{fancy}
+
+\input{sections/01-introduction}
+\input{sections/02-background}
+\input{sections/03-requirements}
+\input{sections/04-conceptual}
+\input{sections/05-logical}
+\input{sections/06-normalization}
+\input{sections/07-algorithms}
+\input{sections/08-application}
+\input{sections/09-testing}
+\input{sections/10-deployment}
+\input{sections/11-evaluation}
+\input{sections/12-discussion}
+\input{sections/13-conclusion}
+\input{sections/references}
+
+\end{document}
