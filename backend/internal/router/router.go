@@ -12,7 +12,7 @@
 //	  comments/      — edit/delete comments
 //	  courses/{code}/reviews — course reviews
 //	  reviews/       — edit/delete reviews
-//	  votes/         — polymorphic upvote/downvote
+//	  likes/         — like posts and comments
 //	  reports/       — content moderation
 //
 // Middleware layers:
@@ -62,7 +62,7 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 	deptHandler := &handler.DepartmentHandler{DB: db}
 	postHandler := &handler.PostHandler{DB: db}
 	reviewHandler := &handler.ReviewHandler{DB: db}
-	voteHandler := &handler.VoteHandler{DB: db}
+	likeHandler := &handler.LikeHandler{DB: db}
 	reportHandler := &handler.ReportHandler{DB: db}
 	progressHandler := &handler.ProgressHandler{DB: db}
 	plannerHandler := &handler.PlannerHandler{DB: db}
@@ -141,10 +141,9 @@ func New(db *pgxpool.Pool, cfg *config.Config) chi.Router {
 			r.Delete("/reviews/{id}", reviewHandler.DeleteReview)
 		})
 
-		// === Votes (public read for summary, auth write) ===
-		r.With(optionalAuthMW).Get("/votes", voteHandler.GetVoteSummary)
-		r.With(authMW).Post("/votes", voteHandler.CastVote)
-		r.With(authMW).Delete("/votes/{id}", voteHandler.DeleteVote)
+		// === Likes (auth required; counts come with posts and comments) ===
+		r.With(authMW).Put("/likes/{type}/{id}", likeHandler.Like)
+		r.With(authMW).Delete("/likes/{type}/{id}", likeHandler.Unlike)
 
 		// === Reports (auth required for both) ===
 		r.Group(func(r chi.Router) {

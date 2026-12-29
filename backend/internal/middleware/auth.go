@@ -75,7 +75,7 @@ func Auth(jwtSecret string) func(http.Handler) http.Handler {
 }
 
 // OptionalAuth is like Auth but never rejects the request. Public endpoints
-// use it so they can personalize responses (e.g. "is_mine", "user_vote")
+// use it so they can personalize responses (e.g. "is_mine", "liked")
 // for logged-in viewers while still serving anonymous visitors.
 func OptionalAuth(jwtSecret string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {

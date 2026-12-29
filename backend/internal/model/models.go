@@ -142,7 +142,7 @@ type Category struct {
 // identity is revealed in API responses: UserID is never serialized,
 // and Author is nil for anonymous posts.
 //
-// Score, CommentCount, UserVote, and IsMine are computed per request.
+// LikeCount, CommentCount, Liked, and IsMine are computed per request.
 type Post struct {
 	PostID       int       `json:"post_id"`
 	UserID       int       `json:"-"`
@@ -157,9 +157,9 @@ type Post struct {
 	IsDeleted    bool      `json:"-"` // internal flag; deleted posts are filtered out
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
-	Score        int       `json:"score"`
+	LikeCount    int       `json:"like_count"`
 	CommentCount int       `json:"comment_count"`
-	UserVote     int       `json:"user_vote"` // -1, 0, or +1 for the current viewer
+	Liked        bool      `json:"liked"` // liked by the current viewer
 	IsMine       bool      `json:"is_mine"`
 	IsBookmarked bool      `json:"is_bookmarked"` // saved by the current viewer
 }
@@ -183,8 +183,8 @@ type Comment struct {
 	IsDeleted       bool      `json:"is_deleted"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
-	Score           int       `json:"score"`
-	UserVote        int       `json:"user_vote"`
+	LikeCount       int       `json:"like_count"`
+	Liked           bool      `json:"liked"`
 	IsMine          bool      `json:"is_mine"`
 }
 
@@ -227,25 +227,10 @@ type ReviewSummary struct {
 }
 
 // =====================
-// Vote — maps to the "vote" table
-// =====================
-// Polymorphic upvote/downvote. target_type is 'post' or 'comment',
-// and target_id references the respective table's PK.
-// UNIQUE(user_id, target_type, target_id) — one vote per target per user.
-type Vote struct {
-	VoteID     int       `json:"vote_id"`
-	UserID     int       `json:"user_id"`
-	TargetType string    `json:"target_type"` // "post" or "comment"
-	TargetID   int       `json:"target_id"`
-	Value      int       `json:"value"` // vote_value column: +1 (upvote) or -1 (downvote)
-	CreatedAt  time.Time `json:"created_at"`
-}
-
-// =====================
 // Report — maps to the "report" table
 // =====================
 // Moderation report against a post, comment, or review. Uses the same
-// polymorphic pattern as Vote (target_type + target_id).
+// polymorphic pattern as content_like (target_type + target_id).
 type Report struct {
 	ReportID    int        `json:"report_id"`
 	ReporterID  int        `json:"reporter_id"`

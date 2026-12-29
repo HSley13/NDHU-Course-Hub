@@ -104,7 +104,7 @@ func isForeignKeyViolation(err error) bool {
 	return pgErrorCode(err) == pgForeignKeyViolation
 }
 
-// targetExists checks that a polymorphic target (vote/report) points at a
+// targetExists checks that a polymorphic target (like/report) points at a
 // live row. The schema can't enforce this with a FK because target_id may
 // reference different tables, so integrity is enforced here instead
 // (see docs/normalization_analysis.md).
