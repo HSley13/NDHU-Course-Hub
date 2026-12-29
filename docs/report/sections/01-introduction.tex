@@ -1,0 +1,106 @@
+\section{Introduction}
+\label{sec:intro}
+
+A university is, among other things, a very large and very old database. Every NDHU student is
+a row in it: an ID, a department, an entry year, a curriculum (\zh{課程規劃}) that depends on that
+entry year, a set of completed courses, and a graduation requirement that is a function of all of
+these. Yet the student rarely sees that data as a database. Curricula are published as web pages
+and PDFs per department and per cohort; prerequisite relationships are implicit in course names
+(``Calculus~I'', ``Calculus~II''); course experiences are shared on anonymous forums such as Dcard
+that know nothing about the official catalog; and ``How many credits do I still need?'' is usually
+answered with a personal spreadsheet.
+
+This report describes \emph{NDHU Student Hub}, a web application that puts that information back
+into a relational model and lets students query it. A student can browse the curricula of three
+departments (Computer Science and Information Engineering, Finance, and Business Management),
+follow the programs of their own curriculum, mark courses as completed, in progress or planned,
+ask ``what can I take next?'', run a graduation audit, review courses, and take part in a
+community board with likes, hashtags, reposts, and photo and video posts. The interface is
+bilingual (English and Traditional Chinese) and works in a desktop or phone browser.
+
+\subsection{Thesis: the database as the authority on correctness}
+A web application can enforce its rules in two places: in application code, or in the database.
+Rules in application code are easy to write but easy to bypass---by a second code path, a
+forgotten check, a concurrent request, or a manual SQL session. Rules in the schema hold for
+\emph{every} transaction. Throughout this project we pushed each rule as far down as the
+relational model allows:
+
+\begin{itemize}\setlength\itemsep{1pt}
+  \item \emph{Who may register} is a regular-expression \textsc{check} on the email column, and
+        the student's degree and entry year are \emph{generated columns} derived from it
+        (Section~\ref{sec:logical}).
+  \item \emph{Which elective track a student may choose} depends on their cohort and on their
+        other enrollments; it is enforced by a trigger that locks the student's row to rule out a
+        write-skew race (Section~\ref{sec:alg-track}).
+  \item \emph{The prerequisite graph stays acyclic} because a trigger computes reachability with a
+        recursive query before every insertion (Section~\ref{sec:alg-prereq}).
+  \item \emph{Two listings of the same real course count once} because equivalence is defined by a
+        view rather than duplicated data (Section~\ref{sec:alg-equiv}).
+\end{itemize}
+
+\noindent The application layer is then free to do what it is good at: validation messages,
+authentication, and presentation.
+
+\subsection{Contributions}
+\begin{enumerate}\setlength\itemsep{1pt}
+  \item A conceptual and logical design of 18 relations, all in BCNF, with an explicit treatment of
+        derived data (generated columns, a view, an expression index) to avoid redundancy
+        (Sections~\ref{sec:conceptual}--\ref{sec:normalization}).
+  \item Set-oriented SQL solutions to the domain's interesting problems: prerequisite closure with
+        recursive common table expressions, eligibility as relational division, a graduation audit
+        with \textsc{except} and \textsc{having}, and best-status aggregation over an equivalence
+        class with a \textsc{lateral} join (Section~\ref{sec:algorithms}).
+  \item A search predicate that unifies weighted full-text search, substring search for unsegmented
+        Chinese and trigram-based typo tolerance behind two GIN indexes, with measured speed-ups
+        (Sections~\ref{sec:alg-search} and~\ref{sec:evaluation}).
+  \item An analysis of concurrency hazards (write skew, double moderation, duplicate likes) and
+        their resolution with locking, idempotent upserts and conditional updates
+        (Section~\ref{sec:alg-concurrency}).
+  \item A tested and containerised implementation: 123 backend test cases against a real
+        PostgreSQL~16 server, 92 client tests, and a three-service Docker deployment
+        (Sections~\ref{sec:testing}--\ref{sec:deployment}).
+\end{enumerate}
+
+\subsection{Relation to the course}
+The project guide asks for a complete database application cycle: requirement analysis,
+conceptual design with an ER diagram, mapping to schemas, normalization and application database
+design, application design, testing and deployment, plus user registration with
+username/password login and error detection, and functions that create, insert, update, delete and
+query data. Table~\ref{tab:course-map} maps the topics of the course to where they are exercised.
+There is a small recursion in this mapping: the course for which this report is written,
+CSIE30600 \zh{資料庫系統}, is itself a row in our catalog (\code{CSIE\_I102}, in the
+IT~\&~Intelligent Systems track), and our equivalence view links it to the identically named
+course of an older track (\code{CSIE\_E204}).
+
+\begin{table}[t]
+\centering
+\caption{Course topics and where this project exercises them.}
+\label{tab:course-map}
+\small
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{0.38\columnwidth}L@{}}
+\toprule
+\textbf{Course topic} & \textbf{In this project} \\
+\midrule
+Requirements analysis & Stakeholders, functional/non-functional requirements (\S\ref{sec:requirements}) \\
+ER modeling & 18 entities, weak and M:N relationships, self-references (\S\ref{sec:conceptual}) \\
+ER-to-relational mapping & Keys, FKs, M:N tables, enum domains (\S\ref{sec:logical}) \\
+Integrity constraints & 18 PK, 31 FK, 9 UNIQUE, 21 CHECK, partial unique indexes \\
+Functional dependencies, BCNF & Per-relation FD analysis, derived data (\S\ref{sec:normalization}) \\
+Relational algebra & Difference (\textsc{except}), division (\textsc{not exists}), joins \\
+SQL: aggregation, views & \textsc{group by/having}, \textsc{filter}, the equivalence view \\
+Recursive queries & Prerequisite closure, cycle detection (\S\ref{sec:alg-prereq}) \\
+Triggers, stored procedures & Two PL/pgSQL triggers \\
+Indexing, query processing & B-tree, GIN, expression and partial indexes; \textsc{explain} (\S\ref{sec:evaluation}) \\
+Transactions, concurrency & Atomic multi-row writes, row locks, write skew (\S\ref{sec:alg-concurrency}) \\
+Database security & Hashing, parameterized SQL, least-privilege container (\S\ref{sec:application}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Organization}
+Section~\ref{sec:background} reviews the relevant theory and systems. Sections~\ref{sec:requirements}
+to~\ref{sec:normalization} follow the design cycle from requirements to normal forms.
+Section~\ref{sec:algorithms}, the heart of the report, explains the queries and mechanisms that
+make the system correct and fast. Sections~\ref{sec:application} to~\ref{sec:deployment} describe
+the application, its tests and its deployment; Section~\ref{sec:evaluation} measures it;
+Section~\ref{sec:discussion} discusses limitations, and Section~\ref{sec:conclusion} concludes.
