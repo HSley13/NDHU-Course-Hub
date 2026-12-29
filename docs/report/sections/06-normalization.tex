@@ -1,0 +1,104 @@
+\section{Normalization}
+\label{sec:normalization}
+
+For each relation we listed its functional dependencies (FDs), found its candidate keys, and
+checked the BCNF condition: for every non-trivial FD $X \rightarrow Y$, $X$ is a superkey. All 18
+relations satisfy it. This section shows the method on the relations where the answer is not
+immediate, and explains the four places where redundancy was tempting and how it was avoided.
+
+\subsection{Worked example: \tbl{user}}
+The relation has three candidate keys---\code{user\_id}, \code{email} and \code{username}---so
+$F$ contains
+\[
+\mathit{user\_id} \rightarrow R,\quad \mathit{email} \rightarrow R,\quad \mathit{username} \rightarrow R,
+\]
+where $R$ is the full attribute set. The generated columns add
+\[
+\mathit{email} \rightarrow \mathit{degree\_level},\ \mathit{entry\_year}.
+\]
+At first sight this looks like the textbook transitive dependency
+$\mathit{user\_id} \rightarrow \mathit{email} \rightarrow \mathit{entry\_year}$. It is not a
+violation: 3NF and BCNF forbid dependencies whose determinant is \emph{not} a superkey, and
+$\mathit{email}^{+} = R$. The design choice was therefore not about normal form but about
+\emph{update anomalies in disguise}: had \code{entry\_year} been an ordinary column filled in by the
+application, a bug could make it disagree with the email. As a \textsc{generated} column it is a
+function of the email by construction.
+
+By contrast, \code{department\_id} is \emph{not} generated even though the ID contains a
+department code: students transfer, and the code may belong to a department outside our catalog.
+Only the \emph{initial} value comes from the ID, so there is no FD
+$\mathit{email} \rightarrow \mathit{department\_id}$ to respect.
+
+\subsection{A violation we avoided: course completion}
+It would be convenient to store a course's credits in \tbl{course\_completion} so that progress is
+a single-table sum. Then
+\[
+\mathit{completion\_id} \rightarrow \mathit{course\_id} \rightarrow \mathit{credits}
+\]
+would be a genuine transitive dependency with a non-key determinant (\code{course\_id} is not a key
+of \tbl{course\_completion}). Correcting a course's credits would require updating every
+completion---the classic update anomaly. Credits stay in \tbl{course}, and progress is aggregated at
+query time (Section~\ref{sec:alg-equiv}). The same reasoning keeps \code{progress\_percent} out of
+the schema entirely.
+
+\subsection{Derived data: four temptations}
+\paragraph{Course equivalence.} Pairs of equivalent courses are fully determined by
+\code{course.name\_en} and \code{program.department\_id}. Storing them would duplicate that
+information; they are a \textsc{view} (Section~\ref{sec:alg-equiv}), which adds no stored
+attributes and so does not affect any normal form.
+
+\paragraph{Search vectors.} Full-text search is often implemented with a stored
+\code{tsvector} column. That column is a function of \code{title} and \code{body}, i.e.\
+$\mathit{post\_id} \rightarrow \mathit{body} \rightarrow \mathit{search\_vector}$ in spirit, and must be
+maintained by a trigger. We instead built an \emph{expression index} over the same expression
+(Listing~\ref{lst:fts}): the planner uses it exactly like a column, but the relation stores only base
+attributes.
+
+\paragraph{Media kind.} Whether a medium is an image or a video follows from its MIME type
+($\mathit{mime\_type} \rightarrow \mathit{kind}$). A stored \code{kind} column would make
+$\mathit{media\_id} \rightarrow \mathit{mime\_type} \rightarrow \mathit{kind}$ a transitive dependency on a
+non-key; we compute it in the query (\code{mime\_type LIKE 'video/\%'}).
+
+\paragraph{Hashtags.} \tbl{post\_hashtag} is the one place where we \emph{do} store derived data:
+a post's tags are a function of its text. Normal forms judge each relation in isolation, and both
+\tbl{hashtag} and \tbl{post\_hashtag} are in BCNF, but the pair is redundant with \code{post.body}
+across relations. We accept it because ``posts tagged \#x'' and ``trending tags'' would otherwise
+require scanning every post with a regular expression, and we neutralize the anomaly risk by
+rewriting a post's tag rows \emph{in the same transaction} that writes the post. Atomicity turns a
+potential inconsistency into an invariant.
+
+\subsection{Intentional denormalization}
+\tbl{department} carries \code{college\_en} and \code{college\_zh}. Strictly,
+$\mathit{department\_id} \rightarrow \mathit{college} \rightarrow \mathit{college\_en}$ suggests a separate
+\tbl{college} relation. With three departments in two colleges and no college-level data, we kept
+the two columns and documented the choice; it is the only intentional denormalization in the
+schema.
+
+\subsection{Polymorphic associations and integrity}
+\tbl{content\_like} and \tbl{report} use a $(\mathit{target\_type}, \mathit{target\_id})$ pair.
+Each relation is in BCNF---in \tbl{content\_like} the only FD is
+$(\mathit{user\_id}, \mathit{target\_type}, \mathit{target\_id}) \rightarrow \mathit{created\_at}$---but
+the pair cannot carry a foreign key, so referential integrity becomes the application's duty
+(Section~\ref{sec:conceptual}). The normalized alternative is one relation per target type
+(\tbl{post\_like}, \tbl{comment\_like}); we judged a single table with one index simpler for a
+feature whose dangling references are harmless.
+
+\begin{table}[t]
+\centering
+\caption{Normalization summary (all relations are in BCNF).}
+\label{tab:nf}
+\small
+\begin{tabularx}{\columnwidth}{@{}>{\sffamily}lL@{}}
+\toprule
+\textbf{Relation(s)} & \textbf{Note} \\
+\midrule
+user & 3 candidate keys; generated columns depend on a key \\
+course\_review, enrollment, completion & surrogate key + \textsc{unique} pair: 2 candidate keys \\
+course\_prerequisite, post\_hashtag & all-key relations, only trivial FDs \\
+bookmark, course\_follow & composite key $\rightarrow$ created\_at (full dependency) \\
+content\_like, report & BCNF; polymorphic target, integrity in API \\
+media & 2 candidate keys; kind derived, not stored \\
+department & college columns: documented denormalization \\
+\bottomrule
+\end{tabularx}
+\end{table}
