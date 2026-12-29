@@ -1,19 +1,23 @@
+import { lazy } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import { Empty } from './components/ui'
 import { useTranslation } from 'react-i18next'
 import HomePage from './pages/HomePage'
-import LoginPage from './pages/LoginPage'
-import RegisterPage from './pages/RegisterPage'
-import CoursesPage from './pages/CoursesPage'
-import CourseDetailPage from './pages/CourseDetailPage'
-import ProgressPage from './pages/ProgressPage'
-import ProfilePage from './pages/ProfilePage'
-import SavedPage from './pages/SavedPage'
-import ModerationPage from './pages/ModerationPage'
-import PostPage from './pages/PostPage'
-import NewPostPage from './pages/NewPostPage'
-import BoardPage from './pages/BoardPage'
+
+// Each page loads on first visit, so the initial download stays small
+// (the Markdown renderer, for example, is only needed on board pages).
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const RegisterPage = lazy(() => import('./pages/RegisterPage'))
+const CoursesPage = lazy(() => import('./pages/CoursesPage'))
+const CourseDetailPage = lazy(() => import('./pages/CourseDetailPage'))
+const ProgressPage = lazy(() => import('./pages/ProgressPage'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const SavedPage = lazy(() => import('./pages/SavedPage'))
+const ModerationPage = lazy(() => import('./pages/ModerationPage'))
+const PostPage = lazy(() => import('./pages/PostPage'))
+const NewPostPage = lazy(() => import('./pages/NewPostPage'))
+const BoardPage = lazy(() => import('./pages/BoardPage'))
 
 function NotFound() {
   const { t } = useTranslation()

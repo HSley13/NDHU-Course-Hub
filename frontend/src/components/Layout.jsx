@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../utils/AuthContext'
 import ThemeToggle from './ThemeToggle'
+import { Loading } from './ui'
 
 const navItems = [
   { to: '/courses', key: 'nav.courses' },
@@ -96,7 +97,10 @@ export default function Layout() {
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
-        <Outlet />
+        {/* Pages are loaded on demand; the header stays while one loads */}
+        <Suspense fallback={<Loading />}>
+          <Outlet />
+        </Suspense>
       </main>
 
       <footer className="border-t border-slate-200 bg-surface py-6 text-center text-xs text-slate-500">
