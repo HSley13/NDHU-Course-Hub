@@ -1,0 +1,72 @@
+\section{Requirements Analysis}
+\label{sec:requirements}
+
+\subsection{Stakeholders and data sources}
+The primary users are NDHU \emph{students} (bachelor, master and PhD). A second role,
+\emph{moderator}, reviews reported content. The administrator maintains the catalog data. Three
+facts about the domain, gathered from official sources, drove the design:
+
+\begin{enumerate}\setlength\itemsep{1pt}
+\item \textbf{A student's email is their student ID.} NDHU student addresses have the form
+  \code{\textit{studentID}@gms.ndhu.edu.tw}. The 9-character ID encodes the degree
+  (4 = bachelor, 6 = master, 8 = PhD), the entry year in the Republic-of-China calendar
+  (\zh{民國}, e.g.\ 113 = 2024), a two-character department code from the Academic Affairs
+  code table (CSIE = 21, BM = 32, FIN = 36), a class digit and a serial number. Staff addresses
+  use names instead. ``Students only'' is therefore a property of the email string.
+\item \textbf{Curricula depend on the entry cohort.} A CSIE bachelor's degree requires three core
+  programs plus \emph{one} elective track; students who entered up to 113 choose between
+  \emph{Multimedia \& Intelligent Computing} and \emph{Network \& System}, while the 114 and 115
+  curricula offer only \emph{Information Technology \& Intelligent Systems} (55 elective courses).
+  Students usually choose their track in the third year.
+\item \textbf{The same course appears in several programs.} For example, Business Management
+  lists ``Statistics~II'' as \code{BM\_E111} in one track and \code{BM\_E201} in another;
+  completing either must count for both.
+\end{enumerate}
+
+\subsection{Functional requirements}
+Table~\ref{tab:fr} lists the functional requirements. Each one involves at least one of the five
+data operations required by the project guide (create, insert, update, delete, query).
+
+\begin{table}[t]
+\centering
+\caption{Functional requirements (C = create/insert, R = query, U = update, D = delete).}
+\label{tab:fr}
+\small
+\begin{tabularx}{\columnwidth}{@{}lLc@{}}
+\toprule
+\textbf{ID} & \textbf{Requirement} & \textbf{Ops} \\
+\midrule
+FR1 & Register with a student-ID email, log in with username/password, log out; reject invalid input with clear errors & CR \\
+FR2 & Browse departments, programs and courses; search by code or name in either language & R \\
+FR3 & Follow core programs at once; choose one elective track later, among those offered to one's cohort & CRD \\
+FR4 & Mark courses completed / in progress / planned; see progress per program & CRUD \\
+FR5 & See a course's prerequisite chain; ask ``what can I take next?'' & R \\
+FR6 & Graduation audit: missing required courses, remaining credits & R \\
+FR7 & Review a course (ratings, optional semester and grade) & CRUD \\
+FR8 & Post, comment and reply, optionally anonymously, with Markdown, photos and videos & CRUD \\
+FR9 & Like, repost, save posts; follow courses; personal feed & CRD \\
+FR10 & Hashtags, trending tags, ranked search tolerant of typos and Chinese text & R \\
+FR11 & Create board categories & C \\
+FR12 & Report content; moderators remove or dismiss it & CRUD \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Non-functional requirements}
+\begin{itemize}\setlength\itemsep{1pt}
+\item \textbf{Integrity.} Domain rules hold under concurrent requests and for every code path.
+\item \textbf{Security.} Passwords are never stored in plain text; SQL injection, cross-site
+  scripting and file-type spoofing are prevented; anonymous content hides its author from
+  everyone except moderators.
+\item \textbf{Bilingual.} Every catalog entity carries English and Chinese names; the interface
+  switches languages instantly.
+\item \textbf{Performance.} Searches stay interactive as the board grows (Section~\ref{sec:evaluation}).
+\item \textbf{Deployability.} One command starts the whole system; it can run on a Raspberry~Pi.
+\end{itemize}
+
+\subsection{From requirements to data}
+Reading the requirements for nouns and verbs yields the entities of the next section: \emph{user,
+department, program, course, enrollment, completion, prerequisite, review, post, comment,
+category, like, report, bookmark, follow, hashtag} and \emph{media}. The three domain facts above
+become, respectively, a generated-column design, a trigger with cohort ranges, and an equivalence
+view.
