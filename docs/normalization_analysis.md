@@ -326,6 +326,8 @@ None of these non-key attributes depend on each other — `grade` doesn't determ
 | course_prerequisite| ✓   | ✓   | ✓   | ✓    | all-key, acyclic by trigger |
 | bookmark          | ✓   | ✓   | ✓   | ✓    | composite key, M:N |
 | course_follow     | ✓   | ✓   | ✓   | ✓    | composite key, M:N |
+| hashtag           | ✓   | ✓   | ✓   | ✓    | name is a candidate key |
+| post_hashtag      | ✓   | ✓   | ✓   | ✓    | all-key, M:N (derived, synced in-transaction) |
 
 ### 14. bookmark / 15. course_follow
 
@@ -339,6 +341,21 @@ full key (when *this* user saved *this* post), not on either part alone, so ther
 are no partial dependencies (2NF) or transitive dependencies (3NF).
 
 **Verdict: BCNF** ✓
+
+---
+
+### 16. hashtag / post_hashtag
+
+**hashtag(tag_id, name):** tag_id → name and name → tag_id (UNIQUE); both determinants are keys. **BCNF** ✓
+
+**post_hashtag(post_id, tag_id):** all-key relation, only trivial dependencies. **BCNF** ✓
+
+**Design note — derived data:** a post's tags are determined by its text, so
+post_hashtag is redundant with post.body in the inter-relational sense (normal
+forms judge each relation alone, and both are in BCNF). The risk of storing it
+is drift — editing the text without updating the tags. The API removes that risk
+by rewriting a post's tag rows in the same transaction that writes the post. The
+alternative, scanning every post body with a regex per query, can't use an index.
 
 ---
 
@@ -377,4 +394,4 @@ being stored, which would create update anomalies when a prerequisite changes.
 
 `course_equivalence(course_id, equivalent_course_id)` pairs courses with the same English name in the same department. It is a **view**, not a table: the pairs are fully determined by `course.name_en` and `program.department_id`, so storing them would duplicate that information and create an update anomaly (renaming a course would require fixing the pairs by hand). Views add no stored attributes, so they do not affect the normal-form analysis.
 
-**All 15 tables satisfy BCNF.** The only intentional denormalization is the college columns in the department table, which avoids an unnecessary join for a stable 1:1 mapping.
+**All 17 tables satisfy BCNF.** The only intentional denormalization is the college columns in the department table, which avoids an unnecessary join for a stable 1:1 mapping.
