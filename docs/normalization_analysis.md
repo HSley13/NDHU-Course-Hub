@@ -153,11 +153,12 @@ Every determinant is a candidate key. created_by records who made the category a
 | created_at   | non-key |
 | updated_at   | non-key |
 | is_deleted   | non-key |
+| repost_of_id | FK (self) |
 
 **Functional dependencies:**
 - post_id → all other attributes
 
-No partial dependencies (single-column PK). No transitive dependencies — `user_id`, `category_id`, and `course_id` are FKs pointing to other tables, not determining non-key attributes within this table.
+No partial dependencies (single-column PK). No transitive dependencies — `user_id`, `category_id`, `course_id`, and `repost_of_id` are FKs pointing to other rows, not determining non-key attributes within this table. A repost stores only the reference, never a copy of the original's title or body, so editing the original needs no update to its reposts. The partial unique index on (repost_of_id, user_id) applies to live reposts only, so it is a business rule, not a candidate key.
 
 **Verdict: BCNF** ✓
 
