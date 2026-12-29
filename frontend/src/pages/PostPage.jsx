@@ -5,7 +5,7 @@ import { api } from '../utils/api'
 import { useAsync } from '../utils/useAsync'
 import { useAuth } from '../utils/AuthContext'
 import { ErrorBox, Loading, TimeAgo } from '../components/ui'
-import VoteButtons from '../components/VoteButtons'
+import LikeButton from '../components/LikeButton'
 import ReportButton from '../components/ReportButton'
 import Markdown from '../components/Markdown'
 import { BookmarkButton } from '../components/ToggleButtons'
@@ -50,9 +50,8 @@ export default function PostPage() {
     <div className="mx-auto max-w-3xl">
       <Link to="/board" className="mb-4 inline-block text-sm text-slate-500 hover:text-accent">← {t('board.title')}</Link>
 
-      <article className="card flex gap-4">
-        <VoteButtons vertical targetType="post" targetId={p.post_id} score={p.score} userVote={p.user_vote} key={p.post_id} />
-        <div className="min-w-0 flex-1">
+      <article className="card">
+        <div className="min-w-0">
           <PostMeta post={p} category={category} />
           {editing ? (
             <EditPostForm post={p} onDone={() => { setEditing(false); post.reload() }} onCancel={() => setEditing(false)} />
@@ -62,6 +61,7 @@ export default function PostPage() {
               <Markdown className="mt-3">{p.body}</Markdown>
               {p.updated_at !== p.created_at && <p className="mt-2 text-xs text-slate-400">({t('common.edited')})</p>}
               <div className="mt-4 flex flex-wrap items-center gap-2">
+                <LikeButton targetType="post" targetId={p.post_id} liked={p.liked} count={p.like_count} key={`like-${p.post_id}`} />
                 {p.is_mine && (
                   <>
                     <button className="btn-ghost" onClick={() => setEditing(true)}>{t('common.edit')}</button>
@@ -211,7 +211,7 @@ function CommentNode({ comment: c, postId, onChange }) {
               <Markdown className="mt-1 text-sm">{c.body}</Markdown>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <VoteButtons targetType="comment" targetId={c.comment_id} score={c.score} userVote={c.user_vote} />
+              <LikeButton small targetType="comment" targetId={c.comment_id} liked={c.liked} count={c.like_count} />
               {user && <button className="btn-ghost px-2 py-1 text-xs" onClick={() => setReplying((r) => !r)}>{t('board.reply')}</button>}
               {c.is_mine && !editing && (
                 <>
