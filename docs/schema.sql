@@ -275,7 +275,7 @@ CREATE FUNCTION check_track_enrollment() RETURNS trigger AS $$
 DECLARE
     prog    program%ROWTYPE;
     entry   INT;
-    current VARCHAR(20);
+    current VARCHAR(200);
 BEGIN
     SELECT * INTO prog FROM program WHERE program_id = NEW.program_id;
     IF NOT FOUND OR prog.program_type <> 'elective_track' THEN
@@ -289,7 +289,7 @@ BEGIN
             USING ERRCODE = 'check_violation', HINT = 'track_not_offered';
     END IF;
 
-    SELECT e.program_id INTO current
+    SELECT p.name_en INTO current
     FROM user_enrollment e
     JOIN program p ON p.program_id = e.program_id
     WHERE e.user_id = NEW.user_id
