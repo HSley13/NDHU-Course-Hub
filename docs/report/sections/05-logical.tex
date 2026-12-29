@@ -1,0 +1,120 @@
+\section{Logical Design: Mapping to Relations}
+\label{sec:logical}
+
+\begin{table*}[t]
+\centering
+\caption{The 18 relations. Primary keys are \underline{underlined}; foreign keys are marked
+$^{\dagger}$; \textit{italic} columns are \textsc{generated always \ldots{} stored}.}
+\label{tab:schema}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\sffamily}l L@{}}
+\toprule
+\textbf{Relation} & \textbf{Attributes} \\
+\midrule
+department & \underline{department\_id}, name\_en, name\_zh, college\_en, college\_zh, student\_id\_code \\
+program & \underline{program\_id}, department\_id$^\dagger$, name\_en, name\_zh, required\_credits, program\_type, offered\_from, offered\_until \\
+course & \underline{course\_id}, course\_code, program\_id$^\dagger$, name\_en, name\_zh, credits, typical\_year, typical\_semester, required\_in\_track \\
+user & \underline{user\_id}, email, username, password\_hash, display\_name, department\_id$^\dagger$, year\_of\_study, preferred\_language, created\_at, is\_active, is\_moderator, \textit{degree\_level}, \textit{entry\_year} \\
+user\_enrollment & \underline{enrollment\_id}, user\_id$^\dagger$, program\_id$^\dagger$, enrolled\_at, is\_active \\
+course\_completion & \underline{completion\_id}, user\_id$^\dagger$, course\_id$^\dagger$, semester\_taken, grade, status, created\_at \\
+course\_prerequisite & \underline{course\_id$^\dagger$, prereq\_course\_id$^\dagger$} \\
+course\_review & \underline{review\_id}, course\_id$^\dagger$, user\_id$^\dagger$, rating, difficulty, workload, body, is\_anonymous, semester\_taken, grade\_received, created\_at \\
+course\_follow & \underline{user\_id$^\dagger$, course\_id$^\dagger$}, created\_at \\
+category & \underline{category\_id}, name\_en, name\_zh, description\_en, description\_zh, icon, created\_by$^\dagger$, created\_at \\
+post & \underline{post\_id}, user\_id$^\dagger$, category\_id$^\dagger$, course\_id$^\dagger$, title, body, is\_anonymous, language, created\_at, updated\_at, is\_deleted, repost\_of\_id$^\dagger$ \\
+comment & \underline{comment\_id}, post\_id$^\dagger$, user\_id$^\dagger$, parent\_comment\_id$^\dagger$, body, is\_anonymous, created\_at, updated\_at, is\_deleted \\
+content\_like & \underline{user\_id$^\dagger$, target\_type, target\_id}, created\_at \\
+report & \underline{report\_id}, reporter\_id$^\dagger$, target\_type, target\_id, reason, description, status, created\_at, resolved\_at, resolved\_by$^\dagger$ \\
+bookmark & \underline{user\_id$^\dagger$, post\_id$^\dagger$}, created\_at \\
+hashtag & \underline{tag\_id}, name \\
+post\_hashtag & \underline{post\_id$^\dagger$, tag\_id$^\dagger$} \\
+media & \underline{media\_id}, uploader\_id$^\dagger$, storage\_key, mime\_type, size\_bytes, created\_at, post\_id$^\dagger$, comment\_id$^\dagger$, position \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+The ER diagram was mapped with the standard algorithm~\cite{elmasri}: each strong entity becomes a
+relation with its key; each 1:N relationship becomes a foreign key on the N side; each M:N
+relationship becomes its own relation whose key is the pair of participating keys (\tbl{bookmark},
+\tbl{course\_follow}, \tbl{course\_prerequisite}, \tbl{post\_hashtag}); relationships with their own
+identity (\tbl{user\_enrollment}, \tbl{course\_completion}) receive a surrogate key \emph{and} a
+\textsc{unique} constraint on the participant pair, so the pair remains a candidate key.
+Recursive relationships (\emph{requires}, \emph{replies to}, \emph{reposts}) become foreign keys
+into the same relation. Table~\ref{tab:schema} lists the result.
+
+\subsection{Domains}
+Small closed domains are PostgreSQL \textsc{enum} types rather than free text or lookup tables:
+\code{program\_type}, \code{completion\_status}, \code{report\_reason}, \code{report\_status},
+\code{language}, \code{degree} and the polymorphic \code{target\_type}s. An enum is ordered by
+declaration, a property we exploit in Section~\ref{sec:alg-equiv}: \code{completed} $<$
+\code{in\_progress} $<$ \code{planned}, so \textsc{min} returns the ``best'' status.
+
+\subsection{Constraints as executable requirements}
+Table~\ref{tab:constraints} summarizes the integrity constraints, counted from the system catalog
+of the running database. Several deserve a closer look.
+
+\begin{table}[t]
+\centering
+\caption{Integrity mechanisms in the deployed schema (from \code{pg\_constraint}, \code{pg\_indexes}, \code{pg\_trigger}).}
+\label{tab:constraints}
+\small
+\begin{tabularx}{\columnwidth}{@{}lrL@{}}
+\toprule
+\textbf{Mechanism} & \textbf{\#} & \textbf{Examples} \\
+\midrule
+Primary key & 18 & composite keys on all M:N relations \\
+Foreign key & 31 & \textsc{cascade}, \textsc{set null} or \textsc{restrict} per relationship \\
+\textsc{unique} & 9 & email, username, (user, course) review \\
+\textsc{check} & 21 & ratings 1--5, email pattern, exclusive arcs \\
+Generated column & 2 & degree\_level, entry\_year \\
+Partial / expression index & 16 & 13 partial (e.g.\ one live repost per user), 5 on expressions (\code{lower(name)}, \code{tsvector}) \\
+Trigger & 2 & acyclic prerequisites; one track per cohort \\
+View & 1 & course\_equivalence \\
+Indexes (total) & 53 & B-tree, GIN (FTS, trigram) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{The email is the student.} Registration is restricted to students by a
+\textsc{check} with a regular expression that encodes the student-ID layout of
+Section~\ref{sec:requirements}; the degree and entry year are then \emph{computed by the database}
+from the same string (Listing~\ref{lst:user}). Because they are generated, they cannot disagree
+with the email, and no code path can set them.
+
+\begin{lstlisting}[language=PGSQL,caption={Students only, enforced and interpreted by the schema.},label={lst:user}]
+email VARCHAR(255) NOT NULL UNIQUE CHECK (email ~
+  '^[468][0-9]{3}[0-9a-z]{2}[0-9]{3}@gms\.ndhu\.edu\.tw$'),
+degree_level degree_enum GENERATED ALWAYS AS (
+  CASE left(email, 1) WHEN '4' THEN 'bachelor'::degree_enum
+                      WHEN '6' THEN 'master'::degree_enum
+                      ELSE 'phd'::degree_enum END) STORED,
+entry_year INT GENERATED ALWAYS AS
+  (substring(email, 2, 3)::int) STORED
+\end{lstlisting}
+
+\paragraph{Conditional uniqueness.} A student may repost a post once, but after deleting a repost
+(a soft delete) they may repost again. A plain \textsc{unique}(\code{repost\_of\_id},
+\code{user\_id}) would forbid that. A \emph{partial} unique index states exactly the rule:
+
+\begin{lstlisting}[language=PGSQL]
+CREATE UNIQUE INDEX idx_post_one_repost
+  ON post(repost_of_id, user_id)
+  WHERE repost_of_id IS NOT NULL AND is_deleted = FALSE;
+\end{lstlisting}
+
+\noindent Case-insensitive category names use the same idea with an \emph{expression} index,
+\code{UNIQUE (lower(name\_en))}.
+
+\paragraph{State consistency.} A report is resolved exactly when it has a resolution time:
+\code{CHECK ((status IN ('resolved','dismissed')) = (resolved\_at IS NOT NULL))}. A boolean
+equality is a compact way to write the bi-implication.
+
+\paragraph{Referential actions.} Deleting a user cascades to their content, but deleting a
+moderator merely sets \code{report.resolved\_by} to \textsc{null}, preserving the history; deleting a
+category is \textsc{restrict}ed while it has posts, which forces the moderator interface to move them
+first, inside one transaction.
+
+\paragraph{Rules that span rows.} Two rules cannot be stated as constraints on a single row:
+acyclicity of the prerequisite graph and ``one elective track per department, from the student's
+cohort''. They are implemented as triggers and are the subject of
+Sections~\ref{sec:alg-prereq} and~\ref{sec:alg-track}.

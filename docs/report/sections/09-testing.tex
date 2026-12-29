@@ -1,0 +1,94 @@
+\section{Testing}
+\label{sec:testing}
+
+\subsection{Strategy}
+Database rules can only be tested against a database. The backend's integration tests therefore
+start a real PostgreSQL~16 server (an embedded, throw-away instance), load the \emph{same}
+\code{schema.sql}, \code{seed.sql} and \code{prerequisites.sql} files that the Docker deployment
+loads, and drive the real HTTP router with a cookie-keeping client, exactly as a browser would. No
+part of the database is mocked. Four kinds of test complement each other:
+
+\begin{itemize}\setlength\itemsep{1pt}
+\item \textbf{Integration tests} (Go): one or more per feature, organized as table-driven sub-tests;
+  they assert status codes, response bodies and, where useful, the database state directly
+  (e.g.\ that \code{resolved\_by} was recorded).
+\item \textbf{Unit tests} (Go): pure functions such as the student-email pattern, the
+  year-of-study calculation, hashtag extraction, and the storage layer's path-traversal defenses.
+\item \textbf{Constraint tests}: insertions that \emph{must} fail, checked by SQLSTATE---a cycle in
+  the prerequisite graph, a report marked resolved without a resolution time (23514).
+\item \textbf{Client tests} (Vitest, Testing Library): components in a simulated browser, with the
+  API mocked---optimistic updates and rollback, cohort-specific track lists, upload validation,
+  hashtag rendering, translation-key parity.
+\end{itemize}
+
+\paragraph{Performance regression.} One test inserts 20{,}000 posts inside a transaction that is
+rolled back, refreshes statistics, and asserts with \textsc{explain} that the search query uses the
+GIN indexes. A schema change that silently broke the index expression would fail the build.
+
+\paragraph{Testing the tests.} For critical rules we checked that the tests can fail: we
+temporarily disabled content removal in the moderation handler, and separately made all media
+visible to everyone. The suite reported 2 and 3 failures respectively, naming the exact
+violated behaviors, and passed again once the code was restored.
+
+\subsection{Results}
+Table~\ref{tab:testsum} summarizes the suite; Table~\ref{tab:cases} lists representative cases,
+including every requirement of the project guide (registration, login, error detection, and the
+five data operations). All tests pass.
+
+\begin{table}[t]
+\centering
+\caption{Test suite summary (final run, all passing).}
+\label{tab:testsum}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+& \textbf{Backend (Go)} & \textbf{Client (JS)} \\
+\midrule
+Test files & 16 & 17 \\
+Top-level tests & 37 & --- \\
+Passing cases (incl.\ sub-tests) & 123 & 92 \\
+Lines of test code & 2{,}439 & 1{,}179 \\
+Lines of application code & 5{,}580 & 4{,}319 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[t]
+\centering
+\caption{Representative test cases. ``DB'' marks cases decided by a database constraint or trigger.}
+\label{tab:cases}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}llLlc@{}}
+\toprule
+\textbf{ID} & \textbf{Area} & \textbf{Input / action} & \textbf{Expected} & \textbf{Result} \\
+\midrule
+T1 & Registration & Valid student email \code{411221042@gms.ndhu.edu.tw} & 201; dept.\ CSIE, bachelor, entry 112 & Pass \\
+T2 & Registration & Staff-style \code{chen.wei@gms.ndhu.edu.tw}; 8- or 10-char IDs; degree digit 5 & 400 (DB: \textsc{check}) & Pass \\
+T3 & Registration & Same email or username twice & 409 (DB: \textsc{unique}) & Pass \\
+T4 & Login & Wrong password / no cookie on a protected route & 401 / 401 & Pass \\
+T5 & Login & Correct password, then \code{/auth/me}, then logout & 200, user returned, then 401 & Pass \\
+T6 & Catalog & List CSIE programs; all courses; search \zh{資料結構} & 6 programs; 207 courses; match found & Pass \\
+T7 & Progress & Enroll twice in the same program & 409 (DB: \textsc{unique}) & Pass \\
+T8 & Progress & Complete \code{BM\_E111}, follow the Supply Chain track & \code{BM\_E201} counts as completed & Pass \\
+T9 & Tracks & 113 student: MIC, then NS; then the 114 track & 201; 409 ``already following''; 409 ``not offered'' & Pass (DB) \\
+T10 & Tracks & 115 student follows core programs only & 3 required programs, no track; repeatable & Pass \\
+T11 & Prerequisites & Insert an edge closing a cycle & 23514 rejected & Pass (DB) \\
+T12 & Planner & Complete Programming~I; plan Algorithms early & Programming~II newly unlocked; Algorithms flagged as blocked & Pass \\
+T13 & Audit & Two programs sharing a course & shared course counted once in the total & Pass \\
+T14 & Reviews & Second review of the same course; rating 6 & 409; 400 & Pass \\
+T15 & Reviews & Set grade, update without it, clear it with \code{""} & kept, then removed & Pass \\
+T16 & Board & Anonymous post viewed by others / by a moderator & author hidden / author shown & Pass \\
+T17 & Board & Reply whose parent is on another post & 400 & Pass \\
+T18 & Board & Soft-delete a comment that has replies & placeholder kept, thread intact & Pass \\
+T19 & Likes & Like twice, unlike twice & 201, 200; 200, 404 & Pass (DB) \\
+T20 & Reposts & Repost twice; repost a repost; repost after undo & 409; points at original; 201 & Pass (DB) \\
+T21 & Hashtags & \code{\#}\zh{期中考} and \code{\#EXAM}; edit the post & tags extracted, case-folded, re-tagged & Pass \\
+T22 & Search & ``algoritm'', ``kumquatt'' (typos); \textsc{explain} at 20k rows & matches; GIN index used & Pass \\
+T23 & Media & Script renamed \code{.png}; SVG; 11\,MB image & 415; 415; 413 & Pass \\
+T24 & Media & Attach someone else's upload; range request & 400; 206 with exact bytes & Pass \\
+T25 & Moderation & Student opens queue; moderator removes post twice & 403; 200 then 404 & Pass \\
+T26 & Moderation & Report resolved without a resolution time & 23514 rejected & Pass (DB) \\
+T27 & Categories & ``basketball'' after ``Basketball''; 4th in a day & 409; 429 & Pass \\
+\bottomrule
+\end{tabularx}
+\end{table*}

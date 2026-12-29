@@ -1,0 +1,73 @@
+% ER diagram (Chen-style: rectangles = entities, diamonds = relationships)
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  ent/.style={draw=accent, fill=accent!8, thick, minimum width=17mm, minimum height=6.5mm, align=center},
+  rel/.style={draw=accent!70!black, fill=white, diamond, aspect=2.2, inner sep=0.6pt, align=center, font=\sffamily\tiny},
+  link/.style={draw=black!70},
+  poly/.style={draw=black!55, dashed},
+  card/.style={font=\sffamily\tiny, fill=white, inner sep=0.6pt},
+  lbl/.style={font=\sffamily\tiny, text=black!70},
+]
+% ---- Academic side ----
+\node[ent] (dept)   at (0,0)      {DEPARTMENT};
+\node[ent] (prog)   at (3.4,0)    {PROGRAM};
+\node[ent] (course) at (7.2,0)    {COURSE};
+\node[rel] (prereq) at (7.2,1.5)  {requires};
+\node[ent] (user)   at (7.2,-3.6) {USER};
+\node[rel] (enroll) at (3.4,-1.8) {enrolls};
+\node[rel] (follow) at (5.2,-1.8) {follows};
+\node[rel] (compl)  at (7.2,-1.8) {completes};
+\node[ent] (review) at (10.0,-1.8){REVIEW};
+\node[rel] (reports)at (10.0,-2.75){reports};
+
+\draw[link] (dept) -- node[card,pos=.2]{1} node[card,pos=.8]{N} node[lbl,above=1.5pt]{offers} (prog);
+\draw[link] (prog) -- node[card,pos=.15]{1} node[card,pos=.85]{N} node[lbl,above=1.5pt]{contains} (course);
+\draw[link] (prereq.south west) -- node[card,pos=.6]{N} ([xshift=-5mm]course.north);
+\draw[link] (prereq.south east) -- node[card,pos=.6]{M} ([xshift=5mm]course.north);
+\node[lbl, anchor=west] at (8.2,1.5) {a course requires other courses};
+\draw[link] (enroll) -- node[card]{M} (prog);
+\draw[link] (enroll) |- node[card,pos=.75]{N} ([yshift=1.5mm]user.west);
+\draw[link] (follow) -- node[card]{M} (course.south west);
+\draw[link] (follow) -- node[card]{N} (user.north west);
+\draw[link] (compl) -- node[card]{M} (course);
+\draw[link] (compl) -- node[card]{N} (user);
+\draw[link] (review) -- node[card]{N} node[lbl,right=2pt]{about} (course.south east);
+\draw[link] (review.south west) -- node[card,pos=.6]{N} node[lbl,above left=0pt,pos=.6]{writes} ([xshift=3mm]user.north);
+\draw[link] (reports.south west) -- node[card,pos=.55]{M} (user.north east);
+\draw[poly] (reports) -- (review);
+\draw[link] (user.south) -- ++(0,-0.55) -| node[card,pos=.25]{N} node[lbl,below=1pt,pos=.25]{studies in} node[card,pos=.97]{1} (dept.south);
+
+% ---- Community side ----
+\node[ent] (post)   at (12.6,-3.6) {POST};
+\node[ent] (cat)    at (16.1,-3.6) {CATEGORY};
+\node[ent] (tag)    at (16.1,-1.6) {HASHTAG};
+\node[rel] (tagged) at (12.6,-1.6) {tagged};
+\node[ent] (comment)at (12.6,-6.0) {COMMENT};
+\node[ent] (media)  at (16.1,-6.0) {MEDIA};
+\node[rel] (saves)  at (9.9,-4.75) {saves};
+\node[rel] (likes)  at (9.9,-6.0) {likes};
+
+\draw[link] ([yshift=1.5mm]user.east) -- node[card,pos=.08]{1} node[lbl,above=1pt,pos=.5]{writes} node[card,pos=.92]{N} ([yshift=1.5mm]post.west);
+\draw[link] (cat) -- node[card,pos=.2]{1} node[card,pos=.8]{N} node[lbl,below=1pt]{in} (post);
+\draw[link] (tagged) -- node[card]{M} (post);
+\draw[link] (tagged) -- node[card]{N} (tag);
+\draw[link] (post) -- node[card,pos=.2]{1} node[card,pos=.8]{N} node[lbl,right=1pt]{has} (comment);
+\draw[link] (post.north east) .. controls +(0.9,0.9) and +(0.9,-0.1) .. node[lbl,right=1pt]{reposts} (post.east);
+\draw[link] (comment.south east) .. controls +(0.6,-0.7) and +(-0.6,-0.7) .. node[lbl,below=1pt]{replies to} (comment.south west);
+\draw[link] (media) -- node[card,pos=.2]{N} node[card,pos=.8]{0..1} (comment);
+\draw[link] (media.north west) -- node[card,pos=.2]{N} node[card,pos=.8]{0..1} (post.south east);
+\draw[poly] (reports) -- (post.north west);
+\draw[poly] (reports.south east) -- (comment.north west);
+\draw[link] (saves) -| node[card,pos=.25]{M} ([xshift=-2mm]user.south east);
+\draw[link] (saves) -- node[card]{N} (post.south west);
+\draw[link] (likes) -| node[card,pos=.25]{M} ([xshift=2mm]user.south);
+\draw[poly] (likes) -- node[card]{N} (post.south);
+\draw[poly] (likes) -- node[card]{N} (comment);
+
+% ---- Legend ----
+\node[ent, minimum width=8mm, minimum height=4mm] (l1) at (0,-6.6) {};
+\node[right=1mm of l1, lbl] {entity};
+\node[rel] (l2) at (1.9,-6.6) {\phantom{x}};
+\node[right=1mm of l2, lbl] {relationship};
+\draw[poly] (3.4,-6.6) -- (4.1,-6.6) node[right, lbl] {polymorphic target (post, comment or review)};
+\end{tikzpicture}

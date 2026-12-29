@@ -1,0 +1,33 @@
+\section{Deployment}
+\label{sec:deployment}
+% TODO(Sley): after running `docker compose up --build` once, add a sentence (or a screenshot of
+% `docker compose ps`) confirming the three containers are healthy, and the machine it ran on.
+
+The project guide allows a local virtual environment when no network server is available; we use
+Docker Compose, which also makes the deployment reproducible on any machine, including a
+Raspberry~Pi (ARM64). One command, \code{docker compose up --build}, starts three containers:
+
+\begin{itemize}\setlength\itemsep{1pt}
+\item \textbf{db}: the official \code{postgres:16} image. On first start with an empty volume, its
+  \code{docker-entrypoint-initdb.d} hook runs \code{01-schema.sql}, \code{02-seed.sql} and
+  \code{03-prerequisites.sql} in order, so the database comes up created, constrained and loaded.
+  We chose the Debian-based image over Alpine because trigram search relies on the C library's
+  locale data to treat Chinese characters as word characters. The database port is not published.
+\item \textbf{backend}: a two-stage build compiles a static Go binary, then copies it into a minimal
+  image that runs as an unprivileged user. It waits for the database health check and exposes
+  its own (\code{/health}).
+\item \textbf{frontend}: nginx serves the compiled client and proxies \code{/api/} to the backend,
+  so the browser talks to a single origin and the session cookie needs no cross-site exceptions;
+  request bodies up to 55\,MB are accepted for video uploads.
+\end{itemize}
+
+\noindent Two named volumes persist state across rebuilds: \code{pgdata} for the database and
+\code{uploads} for photos and videos. Secrets (database password, JWT key) come from an optional
+\code{.env} file; in production mode the backend refuses to start with the default JWT key. For
+development without Docker, a script creates and seeds the database on a local PostgreSQL, and the
+Vite development server proxies \code{/api} to the Go process, reproducing the single-origin setup.
+
+\paragraph{Schema evolution.} Because the schema is loaded by the initialization hook, it is
+applied only to an empty volume; after a schema change, \code{docker compose down -v} recreates the
+database from scratch. This is appropriate for a term project; a production system would use
+versioned migrations (Section~\ref{sec:discussion}).

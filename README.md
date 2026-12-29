@@ -623,8 +623,8 @@ Per the [Term Project Guide](docs/15TermProjectGuide.pdf):
 - [x] **Resources**: `docs/schema.sql` (DDL), Docker configs
 - [x] **Test cases**: `backend/internal/router/api_test.go`, `frontend/src/test/`
 - [x] **README**: This file — setup, architecture, API docs
-- [ ] **Final Report (PDF)**: Requirement analysis → ER → Schema → Normalization → App design → Testing → Deployment
-- [ ] **Demo Video (≤ 10 min)**: Walkthrough of all features
+- [ ] **Final Report (PDF)**: draft in [`docs/report/`](docs/report/) (LaTeX); build with `docs/report/build.sh` → `docs/report/report.pdf`
+- [ ] **Demo Video (≤ 10 min)**: timed script in [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md); demo data via `scripts/demo_data.sh`
 - [ ] **Docker one-command setup**: `docker compose up --build`
 
 ---
