@@ -55,7 +55,7 @@ A bilingual (English / 中文) campus community platform for National Dong Hwa U
 - Per-post and per-comment **anonymity toggle** — choose visibility each time you post
 - **Markdown** in posts and comments (GFM tables, task lists, code) with a Write / Preview editor — raw HTML is never rendered
 - Threaded replies (self-referencing comment → parent_comment)
-- Upvote / downvote system (one vote per user per target; voting the other way flips it)
+- **Likes** (♥) on posts and comments, Instagram-style; “Top” sorts by likes
 - Report system (spam, harassment, misinformation, etc.) with a **moderation queue**: moderators see reported
   content grouped by target (report count, reasons, notes, real author even when anonymous) and remove or dismiss it
 - Soft deletes — posts and comments are marked `is_deleted`, not removed
@@ -156,12 +156,12 @@ Full documentation lives in the `docs/` folder:
 | Post              | Community posts with anonymity toggle         |
 | Comment           | Threaded replies with anonymity toggle        |
 | CourseReview      | Structured course ratings and reviews         |
-| Vote              | Polymorphic upvote/downvote on posts+comments |
+| ContentLike       | Polymorphic likes on posts+comments           |
 | Report            | Reports on posts, comments, and reviews; records which moderator closed them |
 
 ### Key Design Decisions
 
-- **Polymorphic targeting**: Vote and Report tables use `target_type` ENUM + `target_id` to work with both posts and comments
+- **Polymorphic targeting**: ContentLike and Report tables use `target_type` ENUM + `target_id` to work with both posts and comments
 - **Self-referencing FK**: `Comment.parent_comment_id → Comment.comment_id` for threaded replies
 - **Soft deletes**: `is_deleted` boolean on Post and Comment (preserves thread structure)
 - **Progress computed at query time**: No stored percentage — avoids update anomalies when courses are added/removed
@@ -270,16 +270,15 @@ Chinese), or fuzzy (trigram) matches; with `q`, `sort` defaults to `relevance`
 | PUT    | `/reviews/:id`                     | Edit own review                | Yes  |
 | DELETE | `/reviews/:id`                     | Delete own review              | Yes  |
 
-### Votes
+### Likes
 
 | Method | Endpoint                           | Description                    | Auth |
 |--------|------------------------------------|--------------------------------|------|
-| GET    | `/votes?target_type=&target_id=`   | Vote counts + my vote          | No   |
-| POST   | `/votes`                           | Upvote or downvote             | Yes  |
-| DELETE | `/votes/:id`                       | Remove own vote                | Yes  |
+| PUT    | `/likes/:type/:id`                 | Like a post or comment (`type` = `post` \| `comment`) | Yes |
+| DELETE | `/likes/:type/:id`                 | Unlike                         | Yes  |
 
-`POST /votes` returns **201** for a new vote, **200** when it flips an existing
-vote, and **409** when repeating the same vote.
+Both return `{liked, like_count}`. Liking is idempotent: **201** the first time, **200** after that.
+Posts and comments carry `like_count` and `liked` (for the current viewer).
 
 ### Saved Posts & Followed Courses
 
@@ -565,9 +564,9 @@ npm test          # Vitest: comment tree, localization, API client
 - [x] Create post with anonymity ON → author hidden in response
 - [x] Create post with anonymity OFF → author shown
 - [x] Add threaded reply → parent_comment_id set correctly
-- [x] Upvote a post → vote count incremented
-- [x] Vote twice on same post → 409 conflict
-- [x] Vote the other way → vote flipped
+- [x] Like a post → like count incremented; liking again is a no-op
+- [x] Unlike → count decremented; unliking again → 404
+- [x] Top sort orders by likes
 - [x] Soft-delete post → `is_deleted = true`, not removed from DB
 
 **Course Reviews:**
