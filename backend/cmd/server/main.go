@@ -1,17 +1,6 @@
-// Entry point for the NDHU Student Hub backend.
-//
-// What happens on startup:
-//  1. Load config from environment variables (or .env file)
-//  2. Connect to PostgreSQL and verify the connection
-//  3. Build the chi router with all routes and middleware
-//  4. Start the HTTP server with graceful shutdown
-//
-// Graceful shutdown:
-//
-//	When the process receives SIGINT or SIGTERM (e.g., Ctrl+C or
-//	Docker stop), it stops accepting new connections, waits for
-//	in-flight requests to finish (up to 10 seconds), then exits.
-//	This prevents dropped requests during deploys or restarts.
+// Command server runs the NDHU Student Hub API. On SIGINT or SIGTERM
+// (Ctrl+C, docker stop) it stops accepting connections and gives requests
+// in flight up to 10 seconds to finish.
 package main
 
 import (
@@ -30,7 +19,6 @@ import (
 )
 
 func main() {
-	// Step 1: Load configuration
 	cfg, err := config.Load()
 	if err != nil {
 		log.Fatalf("FATAL: invalid configuration: %v", err)
@@ -40,11 +28,6 @@ func main() {
 	}
 	log.Printf("Starting NDHU Student Hub on port %s", cfg.Port)
 
-	// Step 2: Connect to PostgreSQL
-	//
-	// cfg.DB.DSN() builds the connection string from individual env vars.
-	// The database.Connect function creates a connection pool and pings
-	// the DB to make sure it's reachable.
 	pool, err := database.Connect(cfg.DB.DSN())
 	if err != nil {
 		log.Fatalf("FATAL: cannot connect to database: %v", err)
@@ -58,13 +41,8 @@ func main() {
 		log.Fatalf("FATAL: %v", err)
 	}
 
-	// Step 3: Build the router
-	//
-	// router.New() wires every handler to its route and applies
-	// middleware (CORS, rate limiting, JWT auth).
 	r := router.New(pool, cfg, store)
 
-	// Step 4: Start the HTTP server
 	srv := &http.Server{
 		Addr:    ":" + cfg.Port,
 		Handler: r,
@@ -75,7 +53,6 @@ func main() {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	// Run the server in a goroutine so we can listen for shutdown signals
 	go func() {
 		log.Printf("Server listening on http://localhost:%s", cfg.Port)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
@@ -83,10 +60,6 @@ func main() {
 		}
 	}()
 
-	// ---- Graceful shutdown ----
-	//
-	// Wait for SIGINT (Ctrl+C) or SIGTERM (Docker stop).
-	// When received, give in-flight requests 10 seconds to finish.
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	sig := <-quit
