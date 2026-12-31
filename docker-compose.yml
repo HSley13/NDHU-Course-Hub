@@ -78,6 +78,20 @@ services:
       backend:
         condition: service_healthy
 
+  # Optional demo accounts and posts:
+  #   docker compose --profile demo run --rm demo-data
+  demo-data:
+    profiles: ["demo"]
+    build:
+      context: ./scripts
+      dockerfile: ../docker/Dockerfile.demo
+    environment:
+      API: http://backend:8080/api/v1
+      PSQL: psql postgresql://postgres:${DB_PASSWORD:-postgres}@db:5432/ndhu_student_hub
+    depends_on:
+      backend:
+        condition: service_healthy
+
 volumes:
   pgdata:
   uploads:

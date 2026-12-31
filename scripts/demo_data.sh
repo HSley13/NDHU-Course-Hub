@@ -5,6 +5,7 @@
 #
 #   scripts/demo_data.sh                       # API at http://localhost:8080
 #   API=http://localhost:8081/api/v1 scripts/demo_data.sh
+#   docker compose --profile demo run --rm demo-data   # from Docker, any OS
 #
 # Accounts (password for all: demo-password):
 #   411321001@gms.ndhu.edu.tw  alice  — CSIE, entered 113 (3rd year)
@@ -37,6 +38,11 @@ register() {
     "{\"email\":\"$email\",\"username\":\"$user\",\"display_name\":\"$name\",\"password\":\"$PASSWORD\"}" >/dev/null
   echo "registered $user ($email)"
 }
+
+if call alice POST /auth/login "{\"email\":\"411321001@gms.ndhu.edu.tw\",\"password\":\"$PASSWORD\"}" >/dev/null 2>&1; then
+  echo "demo data is already loaded — log in with any account above, password: $PASSWORD"
+  exit 0
+fi
 
 register alice 411321001@gms.ndhu.edu.tw "Alice Chen"
 register ben   411521001@gms.ndhu.edu.tw "Ben Lin"
