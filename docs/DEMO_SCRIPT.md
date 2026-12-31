@@ -28,8 +28,7 @@ Or with Docker instead (no local Postgres needed; the psql segment then uses
 
 ```bash
 docker compose down -v && docker compose up -d --build
-API=http://localhost:5173/api/v1 \
-PSQL="docker compose exec -T db psql -U postgres ndhu_student_hub" scripts/demo_data.sh
+docker compose --profile demo run --rm demo-data
 ```
 
 Accounts (password `demo-password` for all):
