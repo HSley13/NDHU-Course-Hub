@@ -13,7 +13,7 @@ word for word sounds stiff. Timestamps are cumulative.
 ```bash
 cd ~/Dev/Senior/ndhu-course-system
 export PATH="/opt/homebrew/opt/postgresql@16/bin:$PATH"
-dropdb --if-exists ndhu_student_hub && DB_USER=hsley13 scripts/seed.sh
+dropdb --if-exists ndhu_student_hub && DB_USER="$USER" scripts/seed.sh
 
 # terminal 1
 cd backend && make run
