@@ -64,11 +64,11 @@ git clone <repo-url> && cd ndhu-course-system
 docker compose up --build
 ```
 
-Open **http://localhost:5173**. To add demo accounts and posts (password `demo-password` for all):
+Open **http://localhost:5173**. To add demo accounts and posts (password `demo-password` for all), run
+this once; it works the same on Windows, macOS and Linux:
 
 ```bash
-API=http://localhost:5173/api/v1 \
-PSQL="docker compose exec -T db psql -U postgres ndhu_student_hub" scripts/demo_data.sh
+docker compose --profile demo run --rm demo-data
 ```
 
 | Account | Email | |

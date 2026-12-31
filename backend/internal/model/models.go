@@ -7,10 +7,7 @@ package model
 
 import "time"
 
-// =====================
-// User — maps to the "user" table
-// =====================
-// A registered student. Email is their student ID @gms.ndhu.edu.tw;
+// User ("user" table). A registered student. Email is their student ID @gms.ndhu.edu.tw;
 // DegreeLevel and EntryYear are generated from it by the database.
 // PasswordHash is NEVER sent in API responses (no json tag).
 type User struct {
@@ -38,10 +35,7 @@ type Author struct {
 	DisplayName string `json:"display_name"`
 }
 
-// =====================
-// Department — maps to the "department" table
-// =====================
-// One of the 3 departments: CSIE, FIN, BM.
+// Department ("department" table). One of the 3 departments: CSIE, FIN, BM.
 // college_en/zh is intentional denormalization (all depts in a college share the value).
 type Department struct {
 	DepartmentID string `json:"department_id"`
@@ -53,10 +47,7 @@ type Department struct {
 	StudentIDCode *string `json:"student_id_code"`
 }
 
-// =====================
-// Program — maps to the "program" table
-// =====================
-// A track within a department — required or elective.
+// Program ("program" table). A track within a department — required or elective.
 // required_credits of 0 means the track has no fixed credit requirement.
 type Program struct {
 	ProgramID       string `json:"program_id"`
@@ -70,10 +61,7 @@ type Program struct {
 	OfferedUntil *int `json:"offered_until"`
 }
 
-// =====================
-// Course — maps to the "course" table
-// =====================
-// An individual course within a program. course_id is the surrogate PK
+// Course ("course" table). An individual course within a program. course_id is the surrogate PK
 // used by foreign keys; course_code is the human-readable key used in URLs.
 // typical_year and typical_semester are nullable for elective courses
 // that don't have a fixed slot in the curriculum.
@@ -92,10 +80,7 @@ type Course struct {
 	EquivalentCodes []string `json:"equivalent_codes"`
 }
 
-// =====================
-// UserEnrollment — maps to the "user_enrollment" table
-// =====================
-// Tracks which programs a student is enrolled in.
+// UserEnrollment ("user_enrollment" table). Tracks which programs a student is enrolled in.
 // UNIQUE(user_id, program_id) — one enrollment per program per student.
 type UserEnrollment struct {
 	EnrollmentID int       `json:"enrollment_id"`
@@ -105,10 +90,7 @@ type UserEnrollment struct {
 	IsActive     bool      `json:"is_active"`
 }
 
-// =====================
-// CourseCompletion — maps to the "course_completion" table
-// =====================
-// Tracks a student's status for each course: completed, in_progress, or planned.
+// CourseCompletion ("course_completion" table). Tracks a student's status for each course: completed, in_progress, or planned.
 // UNIQUE(user_id, course_id) — one record per course per student.
 // CourseCode is joined in from the course table for convenience.
 type CourseCompletion struct {
@@ -122,10 +104,7 @@ type CourseCompletion struct {
 	CreatedAt     time.Time `json:"created_at"`
 }
 
-// =====================
-// Category — maps to the "category" table
-// =====================
-// One of the 6 community board categories (e.g., Campus Life, Confessions).
+// Category ("category" table). One of the 6 community board categories (e.g., Campus Life, Confessions).
 type Category struct {
 	CategoryID    int     `json:"category_id"`
 	NameEN        string  `json:"name_en"`
@@ -135,10 +114,7 @@ type Category struct {
 	Icon          *string `json:"icon"`
 }
 
-// =====================
-// Post — maps to the "post" table
-// =====================
-// A community board post. is_anonymous controls whether the author's
+// Post ("post" table). A community board post. is_anonymous controls whether the author's
 // identity is revealed in API responses: UserID is never serialized,
 // and Author is nil for anonymous posts.
 //
@@ -178,10 +154,7 @@ type Media struct {
 	Kind     string `json:"kind"` // "image" or "video", derived from MimeType
 }
 
-// =====================
-// Comment — maps to the "comment" table
-// =====================
-// Threaded reply on a post. parent_comment_id is a self-referencing FK
+// Comment ("comment" table). Threaded reply on a post. parent_comment_id is a self-referencing FK
 // that points back to comment.comment_id for nested replies.
 //
 // Deleted comments are still returned (with Body blanked) when they have
@@ -203,10 +176,7 @@ type Comment struct {
 	Media           []Media   `json:"media"`
 }
 
-// =====================
-// CourseReview — maps to the "course_review" table
-// =====================
-// Structured review with three separate 1-5 ratings.
+// CourseReview ("course_review" table). Structured review with three separate 1-5 ratings.
 // UNIQUE(user_id, course_id) — one review per course per student.
 type CourseReview struct {
 	ReviewID      int       `json:"review_id"`
@@ -241,10 +211,7 @@ type ReviewSummary struct {
 	AvgWorkload   *float64 `json:"avg_workload"`
 }
 
-// =====================
-// Report — maps to the "report" table
-// =====================
-// Moderation report against a post, comment, or review. Uses the same
+// Report ("report" table). Moderation report against a post, comment, or review. Uses the same
 // polymorphic pattern as content_like (target_type + target_id).
 type Report struct {
 	ReportID    int        `json:"report_id"`
@@ -258,9 +225,7 @@ type Report struct {
 	ResolvedAt  *time.Time `json:"resolved_at"`
 }
 
-// =====================
-// API-specific structs (not direct table mappings)
-// =====================
+// API-specific structs, not direct table mappings.
 
 // ProgramProgress is computed at query time, never stored.
 // It aggregates CourseCompletion records for a given enrollment.

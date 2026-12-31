@@ -1,0 +1,8 @@
+# Loads the demo accounts and posts from inside Docker, so it works the same
+# on Windows, macOS and Linux:  docker compose --profile demo run --rm demo-data
+FROM alpine:3.20
+RUN apk add --no-cache bash curl python3 postgresql16-client
+COPY demo_data.sh /demo_data.sh
+# A Windows checkout may have turned the script's line endings into CRLF
+RUN sed -i 's/\r$//' /demo_data.sh
+ENTRYPOINT ["bash", "/demo_data.sh"]
